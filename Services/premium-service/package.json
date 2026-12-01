@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "nodemon server.js",
-    "start": "nodemon server.js -w app/",
+    "start": "nodemon server.js",
     "test": "echo \"No tests yet\" && exit 0"
   },
   "keywords": ["nodejs", "microservice", "mongodb"],
