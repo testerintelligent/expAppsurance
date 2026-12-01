@@ -10,6 +10,8 @@ import Login from "./pages/Login.jsx";
 import RequireAuth from "./components/RequireAuth";
 import PaymentSchedule from "./pages/PaymentSchedule.jsx";
 import PaymentPage from "./components/PaymentPage.jsx";
+import PolicyContacts from "./pages/PolicyContacts.jsx";
+import PolicyCharges from "./pages/PolicyCharges.jsx";
 
 function App() {
   return (
@@ -36,6 +38,14 @@ function App() {
           <Route
             path="/policy-summary/:policyNumber"
             element={<PolicySummary />}
+          />
+          <Route
+            path="/policy-summary/:policyNumber/contacts"
+            element={<PolicyContacts />}
+          />
+          <Route
+            path="/policy-summary/:policyNumber/charges"
+            element={<PolicyCharges />}
           />
           <Route
             path="/payment-schedule/:policyNumber"

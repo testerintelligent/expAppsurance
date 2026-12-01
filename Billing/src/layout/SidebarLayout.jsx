@@ -146,6 +146,7 @@ const Sidebar = () => {
           <NavLink
             key={index}
             to={item.path}
+            end
             style={{ textDecoration: "none" }}
           >
             {({ isActive }) => (
