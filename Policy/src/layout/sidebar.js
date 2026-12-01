@@ -16,7 +16,6 @@ import {
   Autorenew as RenewalsIcon,
   ReceiptLong as TransactionsIcon,
   Edit as ChangePolicyIcon,
-  SettingsBackupRestore as ReinstateIcon,
   Cancel as CancelIcon,
   Menu as MenuIcon,
   ChevronLeft as ChevronLeftIcon,
@@ -34,10 +33,15 @@ const Sidebar = () => {
     { label: "Other Policy Transactions",path: "/transactions",    icon: <TransactionsIcon /> },
   ];
 
+  const pathParts = location.pathname.split("/").filter(Boolean);
+  const activePolicyNumber = ["change", "cancel", "renew"].includes(pathParts[1])
+    ? pathParts[2]
+    : pathParts[1];
+
   const policySummaryMenu = [
-    { label: "Change Policy",   path: "/policy-summary/change",    icon: <ChangePolicyIcon /> },
-    { label: "Reinstate Policy",path: "/policy-summary/reinstate", icon: <ReinstateIcon /> },
-    { label: "Cancel Policy",   path: "/policy-summary/cancel",    icon: <CancelIcon /> },
+    { label: "Change Policy", path: `/policy-summary/change/${activePolicyNumber || ""}`, icon: <ChangePolicyIcon /> },
+    { label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> },
+    { label: "Renew Policy", path: `/policy-summary/renew/${activePolicyNumber || ""}`, icon: <RenewalsIcon /> },
   ];
 
   const navItems = location.pathname.startsWith("/policy-summary")

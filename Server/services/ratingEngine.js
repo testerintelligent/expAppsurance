@@ -13,18 +13,25 @@ const calculatePremium = async (product, policyDate, input) => {
 
   const date = new Date(policyDate || new Date());
 
-  // Pick correct version
-  const rateBook = await RateBook.findOne({
+  // Pick an exact date-effective version first, then fall back to the newest
+  // active rate book. Policy changes may use past or future effective dates.
+  let rateBook = await RateBook.findOne({
     product: productCode,
-    status: "ACTIVE",
+    status: { $regex: /^active$/i },
     effectiveStartDate: { $lte: date },
     effectiveEndDate: { $gte: date }
-  });
+  }).sort({ effectiveStartDate: -1 });
 
-  if (!rateBook)
-    throw new Error(
-      `No active RateBook found for ${productCode} on ${date.toISOString().slice(0, 10)}`
-    );
+  if (!rateBook) {
+    rateBook = await RateBook.findOne({
+      product: productCode,
+      status: { $regex: /^active$/i }
+    }).sort({ effectiveStartDate: -1 });
+  }
+
+  if (!rateBook) {
+    throw new Error(`No active RateBook found for ${productCode}`);
+  }
 
   let vars = { ...input };
 

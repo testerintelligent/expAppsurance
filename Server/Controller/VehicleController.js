@@ -6,21 +6,49 @@ exports.createVehicle = async (req, res) => {
   try {
     const { submissionId } = req.body;
 
-    // Validate Submission exists
-    const submission = await Submission.findOne({ submissionId });
+    const lookup = submissionId && /^[a-fA-F0-9]{24}$/.test(submissionId)
+      ? { $or: [{ submissionId }, { _id: submissionId }] }
+      : { submissionId };
+    const submission = await Submission.findOne(lookup);
     if (!submission) {
       return res.status(404).json({ message: 'Submission not found' });
     }
 
-    // Retry-safe: same VIN already saved for this submission -> update it instead of failing
-    const existing = await Vehicle.findOne({ vin: req.body.vin });
-    if (existing && existing.submissionId === submissionId) {
-      Object.assign(existing, req.body, { submissionId });
-      await existing.save();
-      return res.status(200).json(existing);
+    const actualSubmissionId = submission.submissionId;
+
+    if (submission.transactionType === 'Policy Change') {
+      try {
+        await Vehicle.collection.dropIndex('vin_1');
+      } catch (indexErr) {
+        if (indexErr.codeName !== 'IndexNotFound') {
+          console.warn('Unable to remove legacy VIN unique index:', indexErr.message);
+        }
+      }
     }
 
-    const vehicle = new Vehicle({ ...req.body, submissionId });
+    // Retry-safe: update this transaction's vehicle instead of creating duplicates.
+    const existingForSubmission = submission.transactionType === 'Policy Change'
+      ? await Vehicle.findOne({ submissionId: actualSubmissionId })
+      : await Vehicle.findOne({
+        submissionId: actualSubmissionId,
+        vin: req.body.vin,
+      });
+
+    if (existingForSubmission) {
+      Object.assign(existingForSubmission, req.body, { submissionId: actualSubmissionId });
+      await existingForSubmission.save();
+      return res.status(200).json(existingForSubmission);
+    }
+
+    // VIN uniqueness is not a policy-change constraint. It may be retained or revised.
+    if (submission.transactionType !== 'Policy Change') {
+      const duplicateVin = await Vehicle.findOne({ vin: req.body.vin });
+      if (duplicateVin) {
+        return res.status(409).json({ message: `A vehicle with VIN ${req.body.vin} already exists` });
+      }
+    }
+
+    const vehicle = new Vehicle({ ...req.body, submissionId: actualSubmissionId });
     await vehicle.save();
 
     res.status(201).json(vehicle);

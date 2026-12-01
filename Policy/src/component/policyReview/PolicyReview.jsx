@@ -197,18 +197,27 @@ export default function PolicyReview() {
       "Light Motor Vehicle": "LMV",
       "Heavy Motor Vehicle": "HMV",
     };
-    const vehicleAge = new Date().getFullYear() - parseInt(vehicleData.year);
+    const parsedVehicleYear = parseInt(vehicleData.year);
+    const vehicleAge = Number.isFinite(parsedVehicleYear)
+      ? Math.max(0, new Date().getFullYear() - parsedVehicleYear)
+      : 0;
+    const policyDate = state.effectiveDate
+      ? String(state.effectiveDate).slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const normalizedState = getFullStateName(
+      contact.state || contact.stateCode || vehicleData.stateRegistered
+    );
 
     const pricingPayload = {
-      product: state.productName,
-      policyDate: state.effectiveDate || new Date().toISOString().split("T")[0],
+      product: state.productName || (isCommercial ? "Commercial Auto" : "Personal Auto"),
+      policyDate,
       input: {
         country: contact.country || "India",
-        state: getFullStateName(contact.state || contact.stateCode || vehicleData.stateRegistered),
+        state: normalizedState,
         city: contact.city || "",
         licenseType: licenseTypeMap[driver.licenseType] || (isCommercial ? "HMV" : "LMV"),
-        drivingExperience: parseInt(driver.drivingExperience) || 0,
-        claimHistory: parseInt(driver.accidentsClaims ?? driver.claimHistory) || 0,
+        drivingExperience: Number.isFinite(parseInt(driver.drivingExperience)) ? parseInt(driver.drivingExperience) : 0,
+        claimHistory: Number.isFinite(parseInt(driver.accidentsClaims ?? driver.claimHistory)) ? parseInt(driver.accidentsClaims ?? driver.claimHistory) : 0,
         vehicleAge,
       },
     };

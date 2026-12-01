@@ -10,7 +10,7 @@ import {
   MenuItem,
 } from "@mui/material";
 
-import { createVehicleForSubmission } from "../vehicle/vehicleAPI";
+import { createVehicleForSubmission, getVehiclesBySubmission } from "../vehicle/vehicleAPI";
 import {
   COMMERCIAL_COVERAGE_OPTIONS,
   COMMERCIAL_DEFAULT_COVERAGES,
@@ -140,6 +140,29 @@ export default function CommercialVehicle() {
   useEffect(() => {
     localStorage.setItem("commercialCoverages", JSON.stringify(coverages));
   }, [coverages]);
+
+  useEffect(() => {
+    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+
+    getVehiclesBySubmission(state.originalSubmissionId)
+      .then((vehicles) => {
+        if (!Array.isArray(vehicles) || vehicles.length === 0) return;
+        const vehicle = vehicles[0];
+        setVehicleData((prev) => ({
+          ...prev,
+          make: vehicle.make || prev.make,
+          model: vehicle.model || prev.model,
+          year: vehicle.year || prev.year,
+          vin: vehicle.vin || prev.vin,
+          licensePlate: vehicle.licensePlate || prev.licensePlate,
+          stateRegistered: vehicle.stateRegistered || prev.stateRegistered,
+        }));
+        if (Array.isArray(vehicle.coverages) && vehicle.coverages.length > 0) {
+          setCoverages(vehicle.coverages);
+        }
+      })
+      .catch(() => {});
+  }, [state?.isPolicyChange, state?.originalSubmissionId]);
 
   // ─── Coverage toggle (mandatory coverage cannot be deselected) ────────
   const handleCoverageChange = (coverageName) => {

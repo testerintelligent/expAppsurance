@@ -179,6 +179,40 @@ export default function Driver() {
     state?.account?._id,
   ]);
 
+  // Prefill personal driver form directly from the original policy submission during policy change
+  useEffect(() => {
+    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+
+    getDriversBySubmission(state.originalSubmissionId)
+      .then((drivers) => {
+        if (!Array.isArray(drivers) || drivers.length === 0) return;
+        const driver = drivers[0];
+        setExistingDrivers(drivers);
+        setFormData((prev) => ({
+          ...prev,
+          firstName: driver.firstName || prev.firstName,
+          lastName: driver.lastName || prev.lastName,
+          dateOfBirth: formatDateForInput(driver.dateOfBirth) || prev.dateOfBirth,
+          maritalStatus: driver.maritalStatus || prev.maritalStatus,
+          phone: driver.phone || prev.phone,
+          email: driver.email || prev.email,
+          secondaryEmail: driver.secondaryEmail || prev.secondaryEmail,
+          country: driver.country || prev.country || "India",
+          address: driver.address || prev.address,
+          address2: driver.address2 || prev.address2,
+          city: driver.city || prev.city,
+          state: driver.state || prev.state,
+          zipCode: driver.zipCode || prev.zipCode,
+          licenseType: driver.licenseType || prev.licenseType,
+          licenseCountry: driver.licenseCountry || prev.licenseCountry,
+          licenseDate: formatDateForInput(driver.licenseDate) || prev.licenseDate,
+          drivingExperience: driver.drivingExperience ?? prev.drivingExperience,
+          accidentsClaims: driver.accidentsClaims ?? prev.accidentsClaims,
+        }));
+      })
+      .catch(() => {});
+  }, [state?.isPolicyChange, state?.originalSubmissionId]);
+
   // Validate both Contact and Roles tabs
 
   const validateForm = () => {
