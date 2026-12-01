@@ -40,3 +40,15 @@ export const updateSubmissionOffering = async (submissionId, offering, qualifica
   });
   return res.data.submission;
 };
+
+// Update policy change/transaction details
+export const updateSubmissionDetails = async (submissionId, data) => {
+  const res = await api.patch(`/api/submissions/${submissionId}/details`, data);
+  return res.data.submission;
+};
+
+// Withdraw/delete an in-progress transaction
+export const withdrawSubmission = async (submissionId) => {
+  const res = await api.delete(`/api/submissions/${submissionId}`);
+  return res.data;
+};

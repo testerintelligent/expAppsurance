@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import InfoBar from "../InfoBar";
 import { useWorkflowState } from "../../utils/workflowSession";
-import { getOfferings } from "../submission/submissionAPI";
+import { getOfferings, withdrawSubmission, updateSubmissionOffering } from "../submission/submissionAPI";
 import { Box, TextField, MenuItem, Button, Snackbar, Alert } from "@mui/material";
 
 const DEFAULT_OFFERINGS = ["Basic Program", "Standard Program", "Premium Program"];
@@ -26,13 +26,30 @@ export default function Offerings() {
       .catch((err) => console.error("Failed to load offerings:", err));
   }, []);
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (!offering) {
       setErrorMsg("Offering Selection is required");
       setErrorOpen(true);
       return;
     }
-    navigate("/qualification", { state: { ...state, offering } });
+
+    try {
+      if (state?.submissionId) {
+        await updateSubmissionOffering(state.submissionId, offering, {});
+      }
+      navigate("/qualification", { state: { ...state, offering } });
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || "Failed to save offering selection");
+      setErrorOpen(true);
+    }
+  };
+
+  const handleExitTransaction = async () => {
+    if (state?.submissionId) {
+      try { await withdrawSubmission(state.submissionId); } catch (_) {}
+    }
+    const originalPolicy = state?.originalPolicyNumber;
+    navigate(originalPolicy ? `/policy-summary/${originalPolicy}` : "/policy");
   };
 
   return (
@@ -74,7 +91,11 @@ export default function Offerings() {
         </div>
       </div>
 
-      <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2, pb: 2, border: "none !important" }}>
+      <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 2, pb: 2, border: "none !important" }}>
+        {state?.isPolicyChange && (
+          <Button variant="outlined" color="error" size="small" onClick={handleExitTransaction}>Withdraw Transaction</Button>
+        )}
+        <Button variant="outlined" size="small" onClick={handleExitTransaction}>Cancel</Button>
         <Button variant="contained" size="small" disableElevation sx={{ border: "none", boxShadow: "none" }} onClick={handleNext}>Next</Button>
       </Box>
 

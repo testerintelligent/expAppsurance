@@ -10,7 +10,7 @@ import {
   MenuItem,
 } from "@mui/material";
 
-import { createVehicleForSubmission } from "./vehicleAPI";
+import { createVehicleForSubmission, getVehiclesBySubmission } from "./vehicleAPI";
 import { COVERAGE_OPTIONS, DEFAULT_COVERAGES } from "../../constants/coverages";
 import { useWorkflowState } from "../../utils/workflowSession";
 
@@ -60,6 +60,29 @@ export default function Vehicle() {
       stateRegistered: "",
     }
   );
+
+  useEffect(() => {
+    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+
+    getVehiclesBySubmission(state.originalSubmissionId)
+      .then((vehicles) => {
+        if (!Array.isArray(vehicles) || vehicles.length === 0) return;
+        const vehicle = vehicles[0];
+        setVehicleData((prev) => ({
+          ...prev,
+          make: vehicle.make || prev.make,
+          model: vehicle.model || prev.model,
+          year: vehicle.year || prev.year,
+          vin: vehicle.vin || prev.vin,
+          licensePlate: vehicle.licensePlate || prev.licensePlate,
+          stateRegistered: vehicle.stateRegistered || prev.stateRegistered,
+        }));
+        if (Array.isArray(vehicle.coverages) && vehicle.coverages.length > 0) {
+          setCoverages(vehicle.coverages);
+        }
+      })
+      .catch(() => {});
+  }, [state?.isPolicyChange, state?.originalSubmissionId]);
 
   const handleCoverageChange = (coverage) => {
     if (coverage === "Third-Party Liability") return;

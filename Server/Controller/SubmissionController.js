@@ -6,7 +6,7 @@ const Qualification = require('../Models/Qualification');
 // Create a new submission
 exports.createSubmission = async (req, res) => {
   try {
-    const { accountId, product, termType, effectiveDate, expirationDate, writtenDate } = req.body;
+    const { accountId, product, termType, effectiveDate, expirationDate, writtenDate, transactionType, transactionStatus, originalPolicyNumber, originalSubmissionId, description } = req.body;
 
     // Check if account exists
     const account = await AccountDetails.findById(accountId);
@@ -19,6 +19,11 @@ exports.createSubmission = async (req, res) => {
       effectiveDate,
       expirationDate,
       writtenDate,
+      transactionType: transactionType || 'New Business',
+      transactionStatus: transactionStatus || 'Draft',
+      originalPolicyNumber: originalPolicyNumber || null,
+      originalSubmissionId: originalSubmissionId || null,
+      description: description || '',
     });
 
     res.status(201).json({ submission });
@@ -63,8 +68,11 @@ exports.updateSubmissionOffering = async (req, res) => {
     for (const { code } of Qualification.DEFAULT_QUALIFICATIONS) {
       if (qualifications[code] !== undefined) update[code] = qualifications[code];
     }
+    const lookup = /^[a-fA-F0-9]{24}$/.test(submissionId)
+      ? { $or: [{ submissionId }, { _id: submissionId }] }
+      : { submissionId };
     const submission = await SubmissionDetails.findOneAndUpdate(
-      { submissionId },
+      lookup,
       update,
       { new: true, runValidators: true }
     );
@@ -77,11 +85,41 @@ exports.updateSubmissionOffering = async (req, res) => {
   }
 };
 
+// Update policy transaction details
+exports.updateSubmissionDetails = async (req, res) => {
+  try {
+    const { submissionId } = req.params;
+    const allowed = ['effectiveDate', 'expirationDate', 'writtenDate', 'termType', 'description', 'transactionStatus', 'offering'];
+    const update = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) update[key] = req.body[key];
+    }
+
+    const lookup = /^[a-fA-F0-9]{24}$/.test(submissionId)
+      ? { $or: [{ submissionId }, { _id: submissionId }] }
+      : { submissionId };
+    const submission = await SubmissionDetails.findOneAndUpdate(
+      lookup,
+      update,
+      { new: true, runValidators: true }
+    );
+    if (!submission) return res.status(404).json({ message: 'Submission not found' });
+    res.json({ submission });
+  } catch (err) {
+    console.error(err);
+    const status = err.name === 'ValidationError' ? 400 : 500;
+    res.status(status).json({ message: err.message || 'Failed to update submission' });
+  }
+};
+
 // Delete a submission
 exports.deleteSubmission = async (req, res) => {
   try {
     const { submissionId } = req.params;
-    const submission = await SubmissionDetails.findOneAndDelete({ submissionId });
+    const lookup = /^[a-fA-F0-9]{24}$/.test(submissionId)
+      ? { $or: [{ submissionId }, { _id: submissionId }] }
+      : { submissionId };
+    const submission = await SubmissionDetails.findOneAndDelete(lookup);
     if (!submission) return res.status(404).json({ message: 'Submission not found' });
     res.json({ message: 'Submission deleted successfully' });
   } catch (err) {

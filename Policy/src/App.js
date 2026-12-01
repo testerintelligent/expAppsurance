@@ -23,6 +23,7 @@ const Payment = lazy(() => import("./component/payment/Payment"));
 const PolicyIssuance = lazy(() => import("./component/policy/PolicyIssuance"));
 const PolicySearch = lazy(() => import("./component/policy/PolicySearch"));
 const PolicySummary = lazy(() => import("./component/policy/PolicySummary"));
+const ChangePolicyStart = lazy(() => import("./component/policy/ChangePolicyStart"));
 const CommercialDriver = lazy(() =>
   import("./component/commercial/CommercialDriver")
 );
@@ -80,6 +81,18 @@ function App() {
               <Route
                 path="/policy-summary/:policyNumber"
                 element={<PolicySummary />}
+              />
+              <Route
+                path="/policy-summary/change/:policyNumber"
+                element={<ChangePolicyStart />}
+              />
+              <Route
+                path="/policy-summary/cancel/:policyNumber"
+                element={<div style={{ padding: 24 }}><h2>Cancel Policy</h2><p>Cancellation transaction setup is ready for implementation.</p></div>}
+              />
+              <Route
+                path="/policy-summary/renew/:policyNumber"
+                element={<div style={{ padding: 24 }}><h2>Renew Policy</h2><p>Renewal transaction setup is ready for implementation.</p></div>}
               />
               <Route path="/renewals" element={
                 <div style={{ padding: 24, fontFamily: "sans-serif", color: "#2d3e52" }}>
