@@ -363,9 +363,6 @@ export default function CommercialDriver() {
                     onChange={(e) => setFormData({ ...formData, licenseType: e.target.value })}
                   >
                     <MenuItem value="">Select</MenuItem>
-                    <MenuItem value="CDL Class A">CDL Class A — Combination vehicles</MenuItem>
-                    <MenuItem value="CDL Class B">CDL Class B — Heavy straight vehicles</MenuItem>
-                    <MenuItem value="CDL Class C">CDL Class C — Small vehicles / hazmat</MenuItem>
                     <MenuItem value="Light Motor Vehicle">Light Motor Vehicle</MenuItem>
                     <MenuItem value="Heavy Motor Vehicle">Heavy Motor Vehicle</MenuItem>
                   </TextField>

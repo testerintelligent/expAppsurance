@@ -23,6 +23,7 @@ const Payment = lazy(() => import("./component/payment/Payment"));
 const PolicyIssuance = lazy(() => import("./component/policy/PolicyIssuance"));
 const PolicySearch = lazy(() => import("./component/policy/PolicySearch"));
 const PolicySummary = lazy(() => import("./component/policy/PolicySummary"));
+const PolicyForms = lazy(() => import("./component/policy/PolicyForms"));
 const ChangePolicyStart = lazy(() => import("./component/policy/ChangePolicyStart"));
 const CommercialDriver = lazy(() =>
   import("./component/commercial/CommercialDriver")
@@ -81,6 +82,10 @@ function App() {
               <Route
                 path="/policy-summary/:policyNumber"
                 element={<PolicySummary />}
+              />
+              <Route
+                path="/policy-summary/forms/:policyNumber"
+                element={<PolicyForms />}
               />
               <Route
                 path="/policy-summary/change/:policyNumber"
