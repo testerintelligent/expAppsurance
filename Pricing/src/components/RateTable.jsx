@@ -55,14 +55,21 @@ const RateTable = () => {
         basePremium: basePremiumData?.data || [],
       });
       setStatus(
-        locationData?.data?.length
-          ? ""
-          : "No rows to show: the RT_LOCATION rate table is missing or empty.",
+        !locationData?.data?.length
+          ? "No rows to show: the RT_LOCATION rate table is missing or empty."
+          : !basePremiumData?.data?.length
+            ? "No rows to show: the RT_BASE_PREMIUM rate table is missing or empty."
+            : "",
       );
     };
 
     callRateTable();
   }, []);
+
+  // One row per vehicle type (PERSONAL_AUTO, COMMERCIAL_AUTO, ...) per location
+  const rows = premium.basePremium.flatMap((bp) =>
+    premium.location.map((loc) => ({ bp, loc })),
+  );
 
   return (
     <div>
@@ -98,7 +105,7 @@ const RateTable = () => {
           <span
             style={{ fontWeight: 400, color: "#4c5d72", textTransform: "none" }}
           >
-            {premium.location.length} records
+            {rows.length} records
           </span>
         </div>
         <div style={{ overflow: "auto" }}>
@@ -123,19 +130,20 @@ const RateTable = () => {
                   </TableCell>
                 </TableRow>
               )}
-              {premium.location.map((loc, index) => {
-                const baseRate = premium.basePremium?.[0]?.baseRate || 0;
-                const vehicleType = premium.basePremium?.[0]?.key || "--";
+              {rows.map(({ bp, loc }, index) => {
+                const baseRate = bp.baseRate || 0;
+                const vehicleType = bp.key || "--";
+                const rowKey = `${vehicleType}|${loc.key}`;
                 const firstAge = premium.vehicleAge[0];
                 const ageLabel =
-                  selectedAge[loc.key] ||
+                  selectedAge[rowKey] ||
                   (firstAge ? `${firstAge.min}-${firstAge.max}` : "");
                 const vehicleFactor = getVehicleFactor(loc.key, ageLabel);
 
                 const premiumAmount = baseRate * loc.factor * vehicleFactor;
 
                 return (
-                  <TableRow key={index}>
+                  <TableRow key={rowKey || index}>
                     <TableCell>{vehicleType}</TableCell>
                     <TableCell>{loc.key}</TableCell>
 
@@ -155,7 +163,7 @@ const RateTable = () => {
                         onChange={(e) =>
                           setSelectedAge((prev) => ({
                             ...prev,
-                            [loc.key]: e.target.value,
+                            [rowKey]: e.target.value,
                           }))
                         }
                       >

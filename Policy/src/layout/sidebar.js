@@ -19,6 +19,7 @@ import {
   Cancel as CancelIcon,
   Menu as MenuIcon,
   ChevronLeft as ChevronLeftIcon,
+  DescriptionOutlined as FormsIcon,
 } from "@mui/icons-material";
 
 const Sidebar = () => {
@@ -34,11 +35,12 @@ const Sidebar = () => {
   ];
 
   const pathParts = location.pathname.split("/").filter(Boolean);
-  const activePolicyNumber = ["change", "cancel", "renew"].includes(pathParts[1])
+  const activePolicyNumber = ["forms", "change", "cancel", "renew"].includes(pathParts[1])
     ? pathParts[2]
     : pathParts[1];
 
   const policySummaryMenu = [
+    { label: "Forms", path: `/policy-summary/forms/${activePolicyNumber || ""}`, icon: <FormsIcon /> },
     { label: "Change Policy", path: `/policy-summary/change/${activePolicyNumber || ""}`, icon: <ChangePolicyIcon /> },
     { label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> },
     { label: "Renew Policy", path: `/policy-summary/renew/${activePolicyNumber || ""}`, icon: <RenewalsIcon /> },
