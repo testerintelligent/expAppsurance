@@ -62,6 +62,11 @@ export default function Driver() {
   const [selectedDriverId, setSelectedDriverId] = useState("");
 
   const [tab, setTab] = useState(0);
+
+  // Name / DOB / phone / email come from an existing record when the account holder
+  // is the driver ("yes") or an existing driver is picked — lock them then.
+  // Creating a new driver ("no" + "Create New Driver") must allow typing them in.
+  const identityLocked = isPrimaryDriver === "yes" || (isPrimaryDriver === "no" && !!selectedDriverId);
   const [errorOpen, setErrorOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -359,7 +364,10 @@ export default function Driver() {
                     const driverId = e.target.value;
                     setSelectedDriverId(driverId);
                     const driver = existingDrivers.find((d) => d._id === driverId);
-                    if (driver) {
+                    if (!driver) {
+                      // "Create New Driver" — start from a blank form
+                      setFormData(emptyForm);
+                    } else {
                       setFormData({
                         firstName: driver.firstName || "", lastName: driver.lastName || "",
                         dateOfBirth: formatDateForInput(driver.dateOfBirth) || "",
@@ -409,14 +417,24 @@ export default function Driver() {
                   <div style={{ fontSize: 11, fontWeight: 700, color: "#2e3e4c", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10, paddingBottom: 6, borderBottom: "1px solid #e3e8ee" }}>Contact Detail</div>
                   <Grid container spacing={1.5}>
                     {[
-                      { label: "First Name", field: "firstName", readOnly: true },
-                      { label: "Last Name", field: "lastName", readOnly: true },
-                      { label: "Date of Birth", field: "dateOfBirth", readOnly: true },
-                      { label: "Primary Phone", field: "phone", readOnly: true },
-                      { label: "Primary Email", field: "email", readOnly: true },
-                    ].map(({ label, field, readOnly }) => (
+                      { label: "First Name", field: "firstName" },
+                      { label: "Last Name", field: "lastName" },
+                      { label: "Date of Birth", field: "dateOfBirth", type: "date" },
+                      { label: "Primary Phone", field: "phone" },
+                      { label: "Primary Email", field: "email", type: "email" },
+                    ].map(({ label, field, type }) => (
                       <Grid item xs={12} key={field}>
-                        <TextField size="small" label={label} value={formData[field] || ""} fullWidth required InputProps={{ readOnly }} />
+                        <TextField
+                          size="small"
+                          label={label}
+                          type={type || "text"}
+                          value={formData[field] || ""}
+                          fullWidth
+                          required
+                          InputProps={{ readOnly: identityLocked }}
+                          InputLabelProps={type === "date" ? { shrink: true } : undefined}
+                          onChange={(e) => setFormData((prev) => ({ ...prev, [field]: e.target.value }))}
+                        />
                       </Grid>
                     ))}
                     <Grid item xs={12}>
