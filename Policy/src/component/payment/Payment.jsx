@@ -84,7 +84,9 @@ export default function Payment() {
 
   const handleBindPolicy = async () => {
     try {
-      const policyNumber = `POL-${Date.now()}`;
+      const policyNumber = state?.isPolicyChange
+        ? (state.originalPolicyNumber || `POL-${Date.now()}`)
+        : `POL-${Date.now()}`;
       const paymentRef = `PAY-${Math.floor(Math.random() * 1000000)}`;
 
       const policyData = {
@@ -105,6 +107,9 @@ export default function Payment() {
         paymentRef,
         accountDetails,
         policyNumber,
+        isPolicyChange: Boolean(state?.isPolicyChange),
+        originalPolicyNumber: state?.originalPolicyNumber || null,
+        originalSubmissionId: state?.originalSubmissionId || null,
         productType: state?.productName || "Auto",
       };
 

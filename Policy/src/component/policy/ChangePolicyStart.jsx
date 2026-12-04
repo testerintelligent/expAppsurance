@@ -107,7 +107,7 @@ export default function ChangePolicyStart() {
         transactionStatus: "In Progress",
         originalPolicyNumber: policyNumber,
         originalSubmissionId: policy.submissionId || "",
-        description,
+        policyChangeDescription: description,
       });
 
       const newSubmissionId = createdSubmission?.submissionId;

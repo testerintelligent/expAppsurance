@@ -328,7 +328,16 @@ export default function Account() {
                                 {policy.policyNumber || "-"}
                               </button>
                             </td>
-                            <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{policy.submissionId}</td>
+                            <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>
+                              {Array.isArray(policy.submissionIds) && policy.submissionIds.length > 0
+                                ? policy.submissionIds.map((item, submissionIndex) => (
+                                    <div key={item.submissionId || submissionIndex} style={{ marginBottom: submissionIndex < policy.submissionIds.length - 1 ? 4 : 0 }}>
+                                      <span style={{ fontWeight: 700 }}>{item.submissionId || policy.submissionId}</span>
+                                      <span style={{ color: "#6b7280", marginLeft: 6 }}>({item.transactionType || "Transaction"})</span>
+                                    </div>
+                                  ))
+                                : policy.submissionId}
+                            </td>
                             <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{policy.productType}</td>
                             <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>
                               <span style={{
