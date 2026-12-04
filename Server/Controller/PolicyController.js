@@ -3,6 +3,7 @@ const Account = require("../Models/AccountDetails");
 const Contact = require("../Models/ContactDetails");
 const Driver = require("../Models/DriverDetails");
 const Vehicle = require("../Models/VehicleDetails");
+const Submission = require("../Models/SubmissionDetails");
 
 exports.createPolicy = async (req, res) => {
   try {
@@ -20,6 +21,11 @@ exports.createPolicy = async (req, res) => {
       billingMethod,
       paymentSchedule,
       coverages,
+      isPolicyChange,
+      originalPolicyNumber,
+      originalSubmissionId,
+      policyNumber: suppliedPolicyNumber,
+      paymentRef: suppliedPaymentRef,
     } = req.body;
 
     console.log("📤 Creating policy with submission:", submissionId);
@@ -39,20 +45,87 @@ exports.createPolicy = async (req, res) => {
       sanitizedContactId = owner?.customerId || null;
     }
 
-    // Generate unique policy number (POL + timestamp, no hyphen)
-    const policyNumber = "POL" + Date.now();
+    const account = await Account.findById(accountId);
+    if (!account) {
+      return res.status(404).json({ message: "Account not found" });
+    }
 
     // Generate unique payment reference
-    const paymentRef = "PAY" + Math.floor(100000 + Math.random() * 900000);
+    const paymentRef = suppliedPaymentRef || `PAY${Math.floor(100000 + Math.random() * 900000)}`;
 
-    console.log("✅ Creating new policy with policyNumber:", policyNumber);
+    // --- Policy Change Handling ---
+    if (isPolicyChange && (originalPolicyNumber || suppliedPolicyNumber)) {
+      const policyNumber = originalPolicyNumber || suppliedPolicyNumber;
+      const existingPolicy = await Policy.findOne({ policyNumber, accountId });
+      if (!existingPolicy) {
+        return res.status(404).json({ message: "Original policy not found for this policy change" });
+      }
 
-    // Create new policy
+      const originalId = originalSubmissionId || existingPolicy.submissionId;
+      const originalEffectiveDate = existingPolicy.effectiveDate;
+
+      // Update fields for policy change
+      existingPolicy.submissionId = submissionId;
+      existingPolicy.quoteId = quoteId;
+      existingPolicy.contactId = sanitizedContactId;
+      existingPolicy.productType = productType;
+      existingPolicy.effectiveDate = new Date(effectiveDate);
+      existingPolicy.expiryDate = new Date(expiryDate);
+      existingPolicy.totalPremium = totalPremium;
+      existingPolicy.taxes = taxes;
+      existingPolicy.totalCost = totalCost;
+      existingPolicy.billingMethod = billingMethod;
+      existingPolicy.paymentSchedule = paymentSchedule;
+      existingPolicy.coverages = coverages || [];
+      existingPolicy.paymentRef = paymentRef;
+      existingPolicy.status = "In Force";
+
+      // Update submission history
+      const history = Array.isArray(existingPolicy.submissionIds)
+        ? existingPolicy.submissionIds.filter(Boolean)
+        : [];
+
+      if (originalId && !history.some((item) => item.submissionId === originalId)) {
+        history.unshift({
+          submissionId: originalId,
+          transactionType: "New Business",
+          effectiveDate: originalEffectiveDate,
+          status: "Completed",
+        });
+      }
+
+      if (!history.some((item) => item.submissionId === submissionId)) {
+        history.push({
+          submissionId,
+          transactionType: "Policy Change",
+          effectiveDate: new Date(effectiveDate),
+          status: "Completed",
+        });
+      }
+
+      existingPolicy.submissionIds = history;
+      const savedPolicy = await existingPolicy.save();
+
+      await Submission.findOneAndUpdate(
+        { submissionId },
+        { transactionStatus: "Completed", submissionStatus: "Approved" }
+      );
+
+      res.status(200).json({
+        message: "Policy change applied to existing policy",
+        policy: savedPolicy,
+        account,
+      });
+      return;
+    }
+
+    // --- New Policy Creation ---
+    const policyNumber = suppliedPolicyNumber || `POL${Date.now()}`;
     const newPolicy = new Policy({
       submissionId,
       quoteId,
       accountId,
-      contactId: sanitizedContactId, //Use sanitized contactId (null if empty)
+      contactId: sanitizedContactId,
       productType,
       effectiveDate: new Date(effectiveDate),
       expiryDate: new Date(expiryDate),
@@ -65,6 +138,12 @@ exports.createPolicy = async (req, res) => {
       policyNumber,
       paymentRef,
       status: "In Force",
+      submissionIds: [{
+        submissionId,
+        transactionType: "New Business",
+        effectiveDate: new Date(effectiveDate),
+        status: "Completed",
+      }],
     });
 
     // Save the new policy
@@ -73,24 +152,17 @@ exports.createPolicy = async (req, res) => {
     console.log("✅ Policy saved successfully with ID:", savedPolicy._id);
 
     // Now, update the corresponding account by adding the policy to the `policies` field
-    const account = await Account.findById(accountId);
-    if (!account) {
-      console.error("❌ Account not found with ID:", accountId);
-      return res.status(404).json({ message: "Account not found" });
+    if (!account.policies.some((id) => id.toString() === savedPolicy._id.toString())) {
+      account.policies.push(savedPolicy._id);
+      await account.save();
     }
-
-    // Add the new policy's ObjectId to the account's `policies` array
-    account.policies.push(savedPolicy._id);
-
-    // Save the updated account
-    await account.save();
 
     console.log("✅ Policy associated with account. Account now has", account.policies.length, "policies");
 
     res.status(201).json({
       message: "Policy created and associated with account successfully",
       policy: savedPolicy,
-      account: account,
+      account,
     });
   } catch (err) {
     console.error("❌ Error creating policy:", err);

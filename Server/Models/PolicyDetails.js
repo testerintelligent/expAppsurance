@@ -3,6 +3,13 @@ const mongoose = require("mongoose");
 const policySchema = new mongoose.Schema({
   policyId: { type: String, unique: true, required: true, default: () => `PID-${Date.now()}` },
   submissionId: { type: String, ref: "SubmissionDetails", required: true },
+  submissionIds: [{
+    submissionId: { type: String, required: true },
+    transactionType: { type: String, default: "New Business" },
+    effectiveDate: { type: Date },
+    status: { type: String, default: "Completed" },
+    createdAt: { type: Date, default: Date.now },
+  }],
   quoteId: { type: mongoose.Schema.Types.ObjectId, ref: "QuoteDetails", required: true },
   accountId: { type: mongoose.Schema.Types.ObjectId, ref: "AccountDetails", required: true },
   contactId: { type: mongoose.Schema.Types.ObjectId, ref: "ContactDetails", default: null }, // ✅ Made optional, default to null
