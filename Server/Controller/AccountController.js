@@ -113,6 +113,9 @@ const createAccount = async (req, res) => {
  *       500:
  *         description: Internal server error
  */
+// Country codes used by the Contact form, mapped to their display names
+const COUNTRY_NAMES = { US: "United States", IN: "India" };
+
 // --- 2️⃣ Search Accounts ---
 const getAccounts = async (req, res) => {
   try {
@@ -140,7 +143,14 @@ const getAccounts = async (req, res) => {
       if (organization) contactFilter.organization = contains(organization);
       if (city)         contactFilter.city         = contains(city);
       if (zipCode)      contactFilter.zipCode      = contains(zipCode);
-      if (country)      contactFilter.country      = contains(country);
+      if (country) {
+        // Contacts store the ISO code (e.g. "IN"); let users search by name too ("India")
+        const term = country.toLowerCase();
+        const codes = Object.entries(COUNTRY_NAMES)
+          .filter(([code, name]) => code.toLowerCase() === term || name.toLowerCase().includes(term))
+          .map(([code]) => code);
+        contactFilter.$or = [{ country: contains(country) }, ...(codes.length ? [{ country: { $in: codes } }] : [])];
+      }
       if (dateOfBirth) {
         // Match the whole day regardless of time-of-day stored
         const start = new Date(dateOfBirth);
