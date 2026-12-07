@@ -25,6 +25,10 @@ const PolicySearch = lazy(() => import("./component/policy/PolicySearch"));
 const PolicySummary = lazy(() => import("./component/policy/PolicySummary"));
 const PolicyForms = lazy(() => import("./component/policy/PolicyForms"));
 const ChangePolicyStart = lazy(() => import("./component/policy/ChangePolicyStart"));
+const CancelPolicyStart = lazy(() => import("./component/policy/CancelPolicyStart"));
+const CancelPolicyConfirmation = lazy(() =>
+  import("./component/policy/CancelPolicyConfirmation")
+);
 const CommercialDriver = lazy(() =>
   import("./component/commercial/CommercialDriver")
 );
@@ -93,7 +97,11 @@ function App() {
               />
               <Route
                 path="/policy-summary/cancel/:policyNumber"
-                element={<div style={{ padding: 24 }}><h2>Cancel Policy</h2><p>Cancellation transaction setup is ready for implementation.</p></div>}
+                element={<CancelPolicyStart />}
+              />
+              <Route
+                path="/policy-summary/cancel/:policyNumber/confirmation"
+                element={<CancelPolicyConfirmation />}
               />
               <Route
                 path="/policy-summary/renew/:policyNumber"
