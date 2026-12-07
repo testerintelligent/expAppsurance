@@ -63,26 +63,48 @@ const PolicySummary = () => {
   const location = useLocation();
   const { policyNumber } = useParams();
   const navigate = useNavigate();
+  // Show the policy passed from the previous page straight away, but always load
+  // the full record: the passed copy only has ids for the account/contact and
+  // no vehicles.
   const [policy, setPolicy] = useState(location.state?.policy || null);
-  const [loading, setLoading] = useState(!policy);
+  const [contact, setContact] = useState(null);
+  const [account, setAccount] = useState(null);
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(!location.state?.policy);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const hasDetails = policy && (policy.totalPremium || policy.coverages || policy.accountId);
-    if (hasDetails) return;
+    if (!policyNumber) return;
+    let cancelled = false;
     const fetchPolicy = async () => {
-      setLoading(true);
       try {
         const res = await api.get(`/api/policies/getPolicyByNumber/${policyNumber}`);
-        setPolicy(res.data.policy || res.data);
+        if (cancelled) return;
+        const data = res.data || {};
+        setPolicy(data.policy || data);
+        setContact(data.contact || data.policy?.contactId || null);
+        setAccount(data.account || data.policy?.accountId || null);
+        setVehicles(Array.isArray(data.vehicle) ? data.vehicle : []);
+        setError(null);
       } catch (err) {
-        setError('Unable to fetch policy details');
+        if (!cancelled) setError('Unable to fetch policy details');
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
-    if (policyNumber) fetchPolicy();
-  }, [policyNumber, policy]);
+    fetchPolicy();
+    return () => { cancelled = true; };
+  }, [policyNumber]);
+
+  const populated = (v) => (v && typeof v === 'object' ? v : null);
+  const accountInfo = populated(account) || populated(policy?.accountId);
+  const contactInfo = populated(contact) || populated(policy?.contactId);
+  const customerName =
+    accountInfo?.accountHolderName ||
+    [contactInfo?.firstName, contactInfo?.lastName].filter(Boolean).join(' ') ||
+    policy?.accountHolderName ||
+    'N/A';
+  const vehicleList = vehicles.length ? vehicles : (Array.isArray(policy?.vehicle) ? policy.vehicle : []);
 
   if (loading) return <div style={{ padding: 20 }}>Loading policy...</div>;
   if (error) return <div style={{ padding: 20, color: 'red' }}>{error}</div>;
@@ -238,23 +260,34 @@ const PolicySummary = () => {
           <div style={styles.asideCard}>
             <div style={{ fontWeight: 700, marginBottom: 6, fontSize: 12, color: "#2d3e52" }}>Customer Info</div>
             <div style={{ color: '#5a6a7a', fontSize: 12 }}>Name</div>
-            <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>{policy.accountId?.accountHolderName || policy.accountHolderName || 'N/A'}</div>
+            <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>{customerName}</div>
             <div style={{ color: '#5a6a7a', marginTop: 8, fontSize: 12 }}>Account</div>
-            <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>{policy.accountId?.accountId || policy.accountNumber || 'N/A'}</div>
+            <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>{accountInfo?.accountId || policy.accountNumber || 'N/A'}</div>
             <div style={{ color: '#5a6a7a', marginTop: 8, fontSize: 12 }}>Contact</div>
-            <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>{policy.contactId?.email || policy.contactId?.phone || 'N/A'}</div>
+            <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52", wordBreak: 'break-all' }}>{contactInfo?.email || 'N/A'}</div>
+            {contactInfo?.phone && (
+              <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>{contactInfo.phone}</div>
+            )}
+            {(contactInfo?.address || contactInfo?.city) && (
+              <>
+                <div style={{ color: '#5a6a7a', marginTop: 8, fontSize: 12 }}>Address</div>
+                <div style={{ fontWeight: 600, fontSize: 12, color: "#2d3e52" }}>
+                  {[contactInfo.address, contactInfo.city, contactInfo.state, contactInfo.zipCode].filter(Boolean).join(', ')}
+                </div>
+              </>
+            )}
           </div>
 
           {/* Vehicles */}
           <div style={styles.asideCard}>
             <div style={{ fontWeight: 700, marginBottom: 8, fontSize: 12, color: "#2d3e52" }}>Vehicle(s)</div>
-            {Array.isArray(policy.vehicle) && policy.vehicle.length > 0 ? (
+            {vehicleList.length > 0 ? (
               <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                {policy.vehicle.map((v, i) => (
-                  <li key={i} style={styles.card}>
+                {vehicleList.map((v, i) => (
+                  <li key={v._id || i} style={styles.card}>
                     <div style={{ fontWeight: 700 }}>{v.make} {v.model} <span style={{ color: '#6b7280', fontWeight: 500 }}>• {v.year}</span></div>
                     <div style={{ color: '#6b7280', fontSize: 12 }}>VIN: {v.vin}</div>
-                    <div style={{ color: '#6b7280', fontSize: 12 }}>Reg: {v.licensePlate || 'N/A'}</div>
+                    <div style={{ color: '#6b7280', fontSize: 12 }}>Reg: {v.licensePlate || 'N/A'}{v.stateRegistered ? ` (${v.stateRegistered})` : ''}</div>
                   </li>
                 ))}
               </ul>

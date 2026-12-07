@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const Account = require("../Models/AccountDetails");
 const Contact = require("../Models/ContactDetails");
+const Submission = require("../Models/SubmissionDetails");
+const Driver = require("../Models/DriverDetails");
 
 /**
  * @swagger
@@ -230,6 +232,95 @@ const updateAccount = async (req, res) => {
   }
 };
 
+// --- Edit account details (contact + account) and sync copies ---
+// The account holder's details live on the Contact. Policies, quotes, submissions
+// and billing reference the Contact/Account by id, so they pick up changes
+// automatically. Two places keep copies and are synced here:
+//   • Account.accountHolderName
+//   • Driver records copied from the account holder (matched on the holder's
+//     previous email or name, within this account's submissions)
+const CONTACT_FIELDS = [
+  "firstName", "lastName", "organization", "email", "phone", "dateOfBirth",
+  "address", "city", "state", "zipCode", "country", "producerCode",
+];
+const DRIVER_SYNC_FIELDS = [
+  "firstName", "lastName", "email", "phone", "dateOfBirth",
+  "address", "city", "state", "zipCode", "country",
+];
+const escapeRegex = (v) => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const updateAccountDetails = async (req, res) => {
+  try {
+    const account = await Account.findById(req.params.id);
+    if (!account) return res.status(404).json({ message: "Account not found" });
+    const contact = await Contact.findById(account.customerId);
+    if (!contact) return res.status(404).json({ message: "Account contact not found" });
+
+    const { contact: contactInput = {}, account: accountInput = {} } = req.body || {};
+    const previous = {
+      firstName: contact.firstName,
+      lastName: contact.lastName,
+      email: contact.email,
+    };
+
+    // 1. Contact
+    const contactUpdate = {};
+    for (const f of CONTACT_FIELDS) {
+      if (!(f in contactInput)) continue;
+      const v = typeof contactInput[f] === "string" ? contactInput[f].trim() : contactInput[f];
+      contactUpdate[f] = v === "" ? undefined : v;
+    }
+    if ("email" in contactUpdate && !contactUpdate.email) {
+      return res.status(400).json({ message: "Email is required." });
+    }
+    if ("firstName" in contactUpdate && !contactUpdate.firstName) {
+      return res.status(400).json({ message: "First name is required." });
+    }
+    contact.set(contactUpdate);
+    await contact.save();
+
+    // 2. Account
+    if (accountInput.accountType) account.accountType = accountInput.accountType;
+    if (accountInput.status) account.status = accountInput.status;
+    account.accountHolderName =
+      [contact.firstName, contact.lastName].filter(Boolean).join(" ") || account.accountHolderName;
+    await account.save();
+
+    // 3. Drivers copied from the account holder
+    let driversUpdated = 0;
+    const submissionIds = (await Submission.find({ accountId: account._id }).select("submissionId"))
+      .map((s) => s.submissionId)
+      .filter(Boolean);
+    const match = [];
+    if (previous.email) match.push({ email: new RegExp(`^${escapeRegex(previous.email)}$`, "i") });
+    if (previous.firstName && previous.lastName) {
+      match.push({
+        firstName: new RegExp(`^${escapeRegex(previous.firstName)}$`, "i"),
+        lastName: new RegExp(`^${escapeRegex(previous.lastName)}$`, "i"),
+      });
+    }
+    if (submissionIds.length && match.length) {
+      const driverUpdate = {};
+      for (const f of DRIVER_SYNC_FIELDS) {
+        // drivers require lastName / DOB etc. — never blank them out
+        if (contact[f] !== undefined && contact[f] !== null && contact[f] !== "") driverUpdate[f] = contact[f];
+      }
+      const result = await Driver.updateMany(
+        { submissionId: { $in: submissionIds }, $or: match },
+        { $set: driverUpdate }
+      );
+      driversUpdated = result.modifiedCount || 0;
+    }
+
+    const populated = await Account.findById(account._id).populate("customerId").populate("policies");
+    res.status(200).json({ account: populated, driversUpdated });
+  } catch (err) {
+    const status = err.name === "ValidationError" || err.code === 11000 ? 400 : 500;
+    const message = err.code === 11000 ? "This email is already used by another contact." : err.message;
+    res.status(status).json({ message: "Error updating account details", error: message });
+  }
+};
+
 // --- 5️⃣ Delete Account ---
 const deleteAccount = async (req, res) => {
   try {
@@ -246,5 +337,6 @@ module.exports = {
   getAccounts,
   getAccountByContact,
   updateAccount,
+  updateAccountDetails,
   deleteAccount,
 };

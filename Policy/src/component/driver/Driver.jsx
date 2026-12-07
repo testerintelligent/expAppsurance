@@ -465,21 +465,18 @@ export default function Driver() {
                   <div style={{ fontSize: 11, fontWeight: 700, color: "#2e3e4c", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 10, paddingBottom: 6, borderBottom: "1px solid #e3e8ee" }}>Address</div>
                   <Grid container spacing={1.5}>
                     {[
-                      { label: "Country", field: "country" },
-                      { label: "Address 1", field: "address" },
-                      { label: "City", field: "city" },
-                      { label: "State", field: "state" },
-                      { label: "ZIP Code", field: "zipCode" },
-                    ].map(({ label, field }) => (
-                      <Grid item xs={12} key={field}>
-                        <TextField size="small" label={label} value={formData[field] || ""} fullWidth required
+                      { label: "Address 1", field: "address", required: true },
+                      { label: "Address 2", field: "address2" },
+                      { label: "City", field: "city", required: true },
+                      { label: "State", field: "state", required: true },
+                      { label: "ZIP Code", field: "zipCode", required: true },
+                      { label: "Country", field: "country", required: true },
+                    ].map(({ label, field, required }) => (
+                      <Grid item xs={6} key={field}>
+                        <TextField size="small" label={label} value={formData[field] || ""} fullWidth required={required}
                           onChange={(e) => setFormData((prev) => ({ ...prev, [field]: e.target.value }))} />
                       </Grid>
                     ))}
-                    <Grid item xs={12}>
-                      <TextField size="small" label="Address 2" value={formData.address2 || ""} fullWidth
-                        onChange={(e) => setFormData({ ...formData, address2: e.target.value })} />
-                    </Grid>
                   </Grid>
                 </div>
               </div>
