@@ -40,10 +40,10 @@ const Sidebar = () => {
     : pathParts[1];
 
   const policySummaryMenu = [
-    { label: "Forms", path: `/policy-summary/forms/${activePolicyNumber || ""}`, icon: <FormsIcon /> },
     { label: "Change Policy", path: `/policy-summary/change/${activePolicyNumber || ""}`, icon: <ChangePolicyIcon /> },
     { label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> },
     { label: "Renew Policy", path: `/policy-summary/renew/${activePolicyNumber || ""}`, icon: <RenewalsIcon /> },
+    { label: "Forms", path: `/policy-summary/forms/${activePolicyNumber || ""}`, icon: <FormsIcon /> },
   ];
 
   const navItems = location.pathname.startsWith("/policy-summary")

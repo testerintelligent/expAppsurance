@@ -314,27 +314,21 @@ export default function CommercialDriver() {
               <div style={sectionHead}>Address</div>
               <Grid container spacing={1.5}>
                 {[
-                  { label: "Country", field: "country" },
-                  { label: "Address 1", field: "address" },
-                  { label: "City", field: "city" },
-                  { label: "State", field: "state" },
-                  { label: "ZIP Code", field: "zipCode" },
-                ].map(({ label, field }) => (
-                  <Grid item xs={12} key={field}>
+                  { label: "Address 1", field: "address", required: true },
+                  { label: "Address 2", field: "address2" },
+                  { label: "City", field: "city", required: true },
+                  { label: "State", field: "state", required: true },
+                  { label: "ZIP Code", field: "zipCode", required: true },
+                  { label: "Country", field: "country", required: true },
+                ].map(({ label, field, required }) => (
+                  <Grid item xs={6} key={field}>
                     <TextField
-                      size="small" label={label} fullWidth required
+                      size="small" label={label} fullWidth required={required}
                       value={formData[field] || ""}
                       onChange={(e) => setFormData({ ...formData, [field]: e.target.value })}
                     />
                   </Grid>
                 ))}
-                <Grid item xs={12}>
-                  <TextField
-                    size="small" label="Address 2" fullWidth
-                    value={formData.address2 || ""}
-                    onChange={(e) => setFormData({ ...formData, address2: e.target.value })}
-                  />
-                </Grid>
               </Grid>
             </div>
           </div>
