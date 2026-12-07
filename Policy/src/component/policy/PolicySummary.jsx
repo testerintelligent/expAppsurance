@@ -137,7 +137,7 @@ const PolicySummary = () => {
           <span
             style={{
               ...styles.statusBadge,
-              background: policy.status === "In Force" ? "#2b7a3e" : "#6b7280",
+              background: policy.status === "In Force" ? "#2b7a3e" : policy.status === "Cancelled" ? "#c62828" : "#6b7280",
               color: '#fff',
             }}
           >
@@ -158,6 +158,20 @@ const PolicySummary = () => {
             <div style={styles.row}><div style={styles.label}>Expiry</div><div style={styles.value}>{formatDate(policy.expiryDate)}</div></div>
             <div style={styles.row}><div style={styles.label}>Payment Schedule</div><div style={styles.value}>{policy.paymentSchedule || '-'}</div></div>
           </div>
+
+          {/* Cancellation details */}
+          {policy.status === "Cancelled" && policy.cancellation && (
+            <div style={styles.section}>
+              <div style={styles.sectionTitle}>Cancellation</div>
+              <div style={styles.row}><div style={styles.label}>Cancellation Effective</div><div style={styles.value}>{formatDate(policy.cancellation.effectiveDate)}</div></div>
+              <div style={styles.row}><div style={styles.label}>Source</div><div style={styles.value}>{policy.cancellation.source || '-'}</div></div>
+              <div style={styles.row}><div style={styles.label}>Reason</div><div style={styles.value}>{policy.cancellation.reason || '-'}</div></div>
+              {policy.cancellation.reasonDescription && (
+                <div style={styles.row}><div style={styles.label}>Description</div><div style={styles.value}>{policy.cancellation.reasonDescription}</div></div>
+              )}
+              <div style={styles.row}><div style={styles.label}>Refund ({policy.cancellation.refundMethod || 'Pro rata'})</div><div style={styles.money}>{formatCurrency(policy.cancellation.refundAmount)}</div></div>
+            </div>
+          )}
 
           {/* Premium & Charges */}
           <div style={styles.section}>

@@ -38,6 +38,10 @@ const toEditForm = (account) => {
   return form;
 };
 
+// Contacts store country codes; show the readable name
+const COUNTRY_NAMES = { US: "United States", IN: "India" };
+const countryName = (code) => COUNTRY_NAMES[code] || code || "-";
+
 export default function Account() {
   const location  = useLocation();
   const navigate  = useNavigate();
@@ -278,7 +282,7 @@ export default function Account() {
                 <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12 }}>
                   <thead>
                     <tr>
-                      {["", "Account ID", "Account Holder", "Company", "City", "Zip", "Status"].map((col) => (
+                      {["", "Account ID", "Account Holder", "Company", "City", "Zip", "Country", "Status"].map((col) => (
                         <th key={col} style={{ padding: "8px 10px", background: "#f6f7f8", borderBottom: "2px solid #d7dbe2", borderRight: "1px solid #e3e8ee", textAlign: "left", fontWeight: 700, color: "#31475f", fontSize: 11 }}>{col}</th>
                       ))}
                     </tr>
@@ -297,6 +301,7 @@ export default function Account() {
                         <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{account.customerId?.organization || "-"}</td>
                         <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{account.customerId?.city || "-"}</td>
                         <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{account.customerId?.zipCode || "-"}</td>
+                        <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{countryName(account.customerId?.country)}</td>
                         <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>
                           <span style={{
                             display: "inline-block", padding: "2px 8px", borderRadius: 2, fontSize: 11, fontWeight: 600,
@@ -362,7 +367,7 @@ export default function Account() {
                       { label: "DOB",           value: accountData.customerId.dateOfBirth?.slice(0, 10) },
                       { label: "City",          value: accountData.customerId.city },
                       { label: "Zip Code",      value: accountData.customerId.zipCode },
-                      { label: "Country",       value: accountData.customerId.country },
+                      { label: "Country",       value: countryName(accountData.customerId.country) },
                       { label: "Address",       value: accountData.customerId.address },
                       { label: "Producer Code", value: accountData.customerId.producerCode || "-" },
                     ].map((item) => (

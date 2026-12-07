@@ -263,6 +263,148 @@ exports.getPolicyByNumber = async (req, res) => {
 };
 
 
+// ─── Cancellation ────────────────────────────────────────────────────────────
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Pro-rata: the insured pays only for the days the policy was in force.
+const computeCancellation = (policy, cancellationDate) => {
+  const start = new Date(policy.effectiveDate).getTime();
+  const end = new Date(policy.expiryDate).getTime();
+  const cancelAt = new Date(cancellationDate).getTime();
+
+  const termDays = Math.max(1, Math.round((end - start) / DAY_MS));
+  const earnedDays = Math.min(termDays, Math.max(0, Math.round((cancelAt - start) / DAY_MS)));
+  const earnedFactor = earnedDays / termDays;
+
+  const earnedPremium = Math.round((policy.totalPremium || 0) * earnedFactor);
+  const earnedTaxes = Math.round((policy.taxes || 0) * earnedFactor);
+  const earnedTotal = earnedPremium + earnedTaxes;
+  const changeInCost = earnedTotal - (policy.totalCost || 0);
+
+  return {
+    termDays,
+    earnedDays,
+    earnedFactor: Number(earnedFactor.toFixed(4)),
+    earnedPremium,
+    earnedTaxes,
+    earnedTotal,
+    changeInCost,
+    refundAmount: -changeInCost,
+  };
+};
+
+// Validates the request and returns { policy } or { status, message }
+const loadCancellablePolicy = async (policyNumber, cancellationEffectiveDate) => {
+  const policy = await Policy.findOne({ policyNumber })
+    .populate("accountId")
+    .populate("contactId");
+  if (!policy) return { status: 404, message: "Policy not found" };
+  if (policy.status === "Cancelled") return { status: 400, message: "Policy is already cancelled" };
+  if (!cancellationEffectiveDate) return { status: 400, message: "Cancellation effective date is required" };
+
+  const cancelAt = new Date(cancellationEffectiveDate);
+  if (Number.isNaN(cancelAt.getTime())) return { status: 400, message: "Invalid cancellation effective date" };
+  if (cancelAt < new Date(policy.effectiveDate) || cancelAt > new Date(policy.expiryDate)) {
+    return { status: 400, message: "Cancellation effective date must be within the policy period" };
+  }
+  return { policy, cancelAt };
+};
+
+// Quote a cancellation: creates an in-progress Cancellation submission and
+// returns the pro-rata figures without changing the policy.
+exports.quoteCancellation = async (req, res) => {
+  try {
+    const { policyNumber } = req.params;
+    const { cancellationEffectiveDate, reasonDescription } = req.body;
+
+    const { policy, cancelAt, status, message } = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
+    if (!policy) return res.status(status).json({ message });
+
+    const submission = await Submission.create({
+      accountId: policy.accountId?._id || policy.accountId,
+      product: policy.productType,
+      termType: "12 months",
+      effectiveDate: cancelAt,
+      expirationDate: policy.expiryDate,
+      writtenDate: new Date(),
+      transactionType: "Cancellation",
+      transactionStatus: "In Progress",
+      originalPolicyNumber: policyNumber,
+      originalSubmissionId: policy.submissionId,
+      description: reasonDescription || "",
+    });
+
+    const vehicles = await Vehicle.find({ submissionId: policy.submissionId });
+
+    res.status(200).json({
+      submissionId: submission.submissionId,
+      policy,
+      vehicle: vehicles,
+      quote: computeCancellation(policy, cancelAt),
+    });
+  } catch (err) {
+    console.error("Error quoting cancellation:", err);
+    res.status(500).json({ message: "Server error while quoting cancellation", error: err.message });
+  }
+};
+
+// Bind a cancellation: marks the policy Cancelled and completes the submission.
+exports.cancelPolicy = async (req, res) => {
+  try {
+    const { policyNumber } = req.params;
+    const { submissionId, source, reason, reasonDescription, refundMethod, cancellationEffectiveDate } = req.body;
+
+    if (!source || !reason) {
+      return res.status(400).json({ message: "Cancellation source and reason are required" });
+    }
+
+    const { policy, cancelAt, status, message } = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
+    if (!policy) return res.status(status).json({ message });
+
+    const quote = computeCancellation(policy, cancelAt);
+
+    policy.status = "Cancelled";
+    policy.cancellation = {
+      submissionId: submissionId || null,
+      source,
+      reason,
+      reasonDescription: reasonDescription || "",
+      refundMethod: refundMethod || "Pro rata",
+      effectiveDate: cancelAt,
+      earnedPremium: quote.earnedPremium,
+      earnedTaxes: quote.earnedTaxes,
+      refundAmount: quote.refundAmount,
+      cancelledAt: new Date(),
+    };
+
+    if (submissionId) {
+      const history = Array.isArray(policy.submissionIds) ? policy.submissionIds.filter(Boolean) : [];
+      if (!history.some((item) => item.submissionId === submissionId)) {
+        history.push({
+          submissionId,
+          transactionType: "Cancellation",
+          effectiveDate: cancelAt,
+          status: "Completed",
+        });
+      }
+      policy.submissionIds = history;
+
+      await Submission.findOneAndUpdate(
+        { submissionId },
+        { transactionStatus: "Completed", submissionStatus: "Approved" }
+      );
+    }
+
+    const savedPolicy = await policy.save();
+
+    res.status(200).json({ message: "Policy cancelled", policy: savedPolicy, quote });
+  } catch (err) {
+    console.error("Error cancelling policy:", err);
+    res.status(500).json({ message: "Server error while cancelling policy", error: err.message });
+  }
+};
+
 ///API's for Claim Module
 
 exports.getAllPoliciesWithContactAndAddress = async (req, res) => {
