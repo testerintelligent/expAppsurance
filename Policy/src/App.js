@@ -19,11 +19,13 @@ const Vehicle = lazy(() => import("./component/vehicle/Vehicle"));
 const RiskAnalysis = lazy(() => import("./component/riskAnalysis/RiskAnalysis"));
 const PolicyReview = lazy(() => import("./component/policyReview/PolicyReview"));
 const Quote = lazy(() => import("./component/quote/Quote"));
+const QuoteForms = lazy(() => import("./component/quote/QuoteForms"));
 const Payment = lazy(() => import("./component/payment/Payment"));
 const PolicyIssuance = lazy(() => import("./component/policy/PolicyIssuance"));
 const PolicySearch = lazy(() => import("./component/policy/PolicySearch"));
 const PolicySummary = lazy(() => import("./component/policy/PolicySummary"));
 const PolicyForms = lazy(() => import("./component/policy/PolicyForms"));
+const PolicyDocuments = lazy(() => import("./component/policy/PolicyDocuments"));
 const ChangePolicyStart = lazy(() => import("./component/policy/ChangePolicyStart"));
 const CancelPolicyStart = lazy(() => import("./component/policy/CancelPolicyStart"));
 const CancelPolicyConfirmation = lazy(() =>
@@ -78,6 +80,7 @@ function App() {
               <Route path="/risk-analysis" element={<RiskAnalysis />} />
               <Route path="/policy-review" element={<PolicyReview />} />
               <Route path="/quote" element={<Quote />} />
+              <Route path="/quote-forms" element={<QuoteForms />} />
               <Route path="/payment" element={<Payment />} />
               <Route path="/policy-issuance" element={<PolicyIssuance />} />
               <Route path="/commercial-driver" element={<CommercialDriver />} />
@@ -90,6 +93,10 @@ function App() {
               <Route
                 path="/policy-summary/forms/:policyNumber"
                 element={<PolicyForms />}
+              />
+              <Route
+                path="/policy-summary/documents/:policyNumber"
+                element={<PolicyDocuments />}
               />
               <Route
                 path="/policy-summary/change/:policyNumber"

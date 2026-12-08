@@ -20,6 +20,7 @@ import {
   Menu as MenuIcon,
   ChevronLeft as ChevronLeftIcon,
   DescriptionOutlined as FormsIcon,
+  FolderOutlined as DocumentsIcon,
 } from "@mui/icons-material";
 
 const Sidebar = () => {
@@ -35,7 +36,7 @@ const Sidebar = () => {
   ];
 
   const pathParts = location.pathname.split("/").filter(Boolean);
-  const activePolicyNumber = ["forms", "change", "cancel", "renew"].includes(pathParts[1])
+  const activePolicyNumber = ["forms", "documents", "change", "cancel", "renew"].includes(pathParts[1])
     ? pathParts[2]
     : pathParts[1];
 
@@ -44,6 +45,7 @@ const Sidebar = () => {
     { label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> },
     { label: "Renew Policy", path: `/policy-summary/renew/${activePolicyNumber || ""}`, icon: <RenewalsIcon /> },
     { label: "Forms", path: `/policy-summary/forms/${activePolicyNumber || ""}`, icon: <FormsIcon /> },
+    { label: "Documents", path: `/policy-summary/documents/${activePolicyNumber || ""}`, icon: <DocumentsIcon /> },
   ];
 
   const navItems = location.pathname.startsWith("/policy-summary")
