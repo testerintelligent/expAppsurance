@@ -157,8 +157,8 @@ export default function Payment() {
   return (
     <div>
       {/* Stepper */}
-      <Stepper activeStep={1} alternativeLabel sx={{ mb: 3, background: "transparent", border: "none", boxShadow: "none" }}>
-        {["Quote", "Payment", "Confirmation"].map((label) => (
+      <Stepper activeStep={2} alternativeLabel sx={{ mb: 3, background: "transparent", border: "none", boxShadow: "none" }}>
+        {["Quote", "Forms", "Payment", "Confirmation"].map((label) => (
           <Step key={label}><StepLabel>{label}</StepLabel></Step>
         ))}
       </Stepper>

@@ -18,10 +18,12 @@ It covers both products, **Personal Auto** and **Commercial Auto**. Where the tw
 | 8 | Risk Analysis | `/risk-analysis` | ✓ | ✓ |
 | 9 | Policy Review | `/policy-review` | ✓ | ✓ |
 | 10 | Quote | `/quote` | ✓ | ✓ |
+| 10a | Forms (before payment) | `/quote-forms` | ✓ | ✓ |
 | 11 | Payment | `/payment` | ✓ | ✓ |
 | 12 | Policy Issuance (Confirmation) | `/policy-issuance` | ✓ | ✓ |
 | 13 | Policy Summary | `/policy-summary/:policyNumber` | ✓ | ✓ |
 | 14 | Forms | `/policy-summary/forms/:policyNumber` | ✓ | ✓ |
+| 15 | Documents | `/policy-summary/documents/:policyNumber` | ✓ | ✓ |
 
 **Required** means the page will not continue until the field is filled.
 
@@ -234,6 +236,14 @@ Shows only what was entered earlier. Nothing on this page is editable.
 
 Base Premium comes from the pricing service: `base rate × location × vehicle age × license × experience × claims` factors.
 
+## 10a. Forms (before payment)
+
+Comes after **Buy Policy Now** on the Quote page and before Payment. The stepper reads Quote → Forms → Payment → Confirmation.
+
+Same layout as the policy Forms page (section 14): the cards **Forms in force 1**, **Endorsements 0** and **Replaced forms 0**, then the table row PF 01 · Privacy Notice · Notice · — · — · **In force** · the submission effective date. Buttons: Back (to Quote) and Next (to Payment).
+
+When the policy is bound, this form becomes the PF 01 document on the policy (see sections 14 and 15).
+
 ## 11. Payment
 
 | Field | Required | Values |
@@ -280,3 +290,25 @@ Base Premium comes from the pricing service: `base rate × location × vehicle a
 | Effective | Policy effective date |
 
 The cards above the table show **Forms in force** (1 when the policy is In Force), **Endorsements** (0) and **Replaced forms** (0).
+
+## 15. Documents
+
+When a policy is bound, its **PF 01 Privacy Notice** form is saved as a document. The document holds a snapshot of the policy details (policy number, product, dates, insured, contact, address, vehicles, coverages, premium, taxes, billing) followed by the privacy notice text. For policies bound before this screen existed, the document is created the first time someone searches on this screen. The list stays empty until a document name is typed in Search; the other filters only narrow that search.
+
+| Filter | Values |
+|---|---|
+| Search | Document name, partial match, any case (for example `PF 01`, `privacy`) |
+| Related to | None · Policy · Account |
+| Status | None · Draft · Final · Approved |
+| Author | Text, partial match |
+| Date from / Date to | Date the document was generated |
+
+| Column | Value for PF 01 |
+|---|---|
+| Name | **PF 01 Privacy Notice** (sortable; click to open the document) |
+| Type | Form |
+| Status | Final |
+| Author | System |
+| Uploaded | Date and time the policy was bound |
+
+The document viewer has **Print / Save as PDF**.

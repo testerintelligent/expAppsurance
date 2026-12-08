@@ -4,6 +4,7 @@ const Contact = require("../Models/ContactDetails");
 const Driver = require("../Models/DriverDetails");
 const Vehicle = require("../Models/VehicleDetails");
 const Submission = require("../Models/SubmissionDetails");
+const { ensurePolicyDocuments } = require("../services/documentService");
 
 exports.createPolicy = async (req, res) => {
   try {
@@ -158,6 +159,14 @@ exports.createPolicy = async (req, res) => {
     }
 
     console.log("✅ Policy associated with account. Account now has", account.policies.length, "policies");
+
+    // Binding generates the policy's form documents (PF 01 Privacy Notice).
+    // A failure here must not undo the bind — the Documents screen retries.
+    try {
+      await ensurePolicyDocuments(savedPolicy);
+    } catch (docErr) {
+      console.error("⚠️ Could not generate policy documents:", docErr.message);
+    }
 
     res.status(201).json({
       message: "Policy created and associated with account successfully",

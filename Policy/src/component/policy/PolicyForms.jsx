@@ -11,11 +11,12 @@ import {
   Typography,
 } from "@mui/material";
 import api from "../../utils/api";
+import { POLICY_FORMS } from "../../constants/policyForms";
 
 const COLUMNS = ["Form #", "Description", "Type", "Endorsement #", "Replacing #", "Status", "Effective"];
 
 // Forms attached to every bound policy
-const DEFAULT_FORMS = [{ formNumber: "PF 01", description: "Privacy Notice", type: "Notice" }];
+const DEFAULT_FORMS = POLICY_FORMS.map(({ formNumber, description, type }) => ({ formNumber, description, type }));
 
 const card = {
   flex: "1 1 200px",
@@ -38,34 +39,8 @@ const statusStyle = (status) =>
       ? { background: "#fdecec", color: "#b42318" }
       : { background: "#fff4e0", color: "#9a6100" };
 
-const PolicyForms = () => {
-  const { policyNumber } = useParams();
-  const location = useLocation();
-  const [policy, setPolicy] = useState(location.state?.policy || null);
-  const [loading, setLoading] = useState(!location.state?.policy);
-
-  useEffect(() => {
-    if (!policyNumber) return;
-    let cancelled = false;
-    api
-      .get(`/api/policies/getPolicyByNumber/${policyNumber}`)
-      .then((res) => !cancelled && setPolicy(res.data?.policy || res.data || null))
-      .catch(() => !cancelled && setPolicy(null))
-      .finally(() => !cancelled && setLoading(false));
-    return () => {
-      cancelled = true;
-    };
-  }, [policyNumber]);
-
-  // A policy record exists only once it has been bound, so it always carries the default forms.
-  const forms = policy
-    ? DEFAULT_FORMS.map((f) => ({
-        ...f,
-        status: policy.status || "In Force",
-        effectiveDate: policy.effectiveDate,
-      }))
-    : [];
-
+// Cards + forms table. Also used by the Forms step before Payment.
+export const FormsView = ({ forms, loading = false }) => {
   const stats = [
     { label: "Forms in force", value: forms.filter((f) => f.status === "In Force").length },
     { label: "Endorsements", value: 0 },
@@ -152,6 +127,37 @@ const PolicyForms = () => {
       </TableContainer>
     </Box>
   );
+};
+
+const PolicyForms = () => {
+  const { policyNumber } = useParams();
+  const location = useLocation();
+  const [policy, setPolicy] = useState(location.state?.policy || null);
+  const [loading, setLoading] = useState(!location.state?.policy);
+
+  useEffect(() => {
+    if (!policyNumber) return;
+    let cancelled = false;
+    api
+      .get(`/api/policies/getPolicyByNumber/${policyNumber}`)
+      .then((res) => !cancelled && setPolicy(res.data?.policy || res.data || null))
+      .catch(() => !cancelled && setPolicy(null))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [policyNumber]);
+
+  // A policy record exists only once it has been bound, so it always carries the default forms.
+  const forms = policy
+    ? DEFAULT_FORMS.map((f) => ({
+        ...f,
+        status: policy.status || "In Force",
+        effectiveDate: policy.effectiveDate,
+      }))
+    : [];
+
+  return <FormsView forms={forms} loading={loading} />;
 };
 
 export default PolicyForms;
