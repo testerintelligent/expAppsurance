@@ -37,6 +37,10 @@ const policySchema = new mongoose.Schema({
     refundAmount: { type: Number },
     cancelledAt: { type: Date },
   },
+  // Rewrite (Full Term): links a Flat-cancelled policy and the policy that replaced it
+  rewrittenFrom: { type: String, default: null },
+  rewriteType: { type: String, default: null }, // "Full Term" | "Remainder of Term"
+  rewrittenTo: { type: String, default: null },
   claimCount: { type: Number, default: 0 },
   issuedAt: { type: Date, default: Date.now },
   driverId: { type: mongoose.Schema.Types.ObjectId, ref: 'DriverDetails' },

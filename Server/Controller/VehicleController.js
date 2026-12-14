@@ -16,7 +16,10 @@ exports.createVehicle = async (req, res) => {
 
     const actualSubmissionId = submission.submissionId;
 
-    if (submission.transactionType === 'Policy Change') {
+    // Policy changes and rewrites carry the original policy's vehicle, so its VIN is already on file
+    const reusesVehicle = ['Policy Change', 'Rewrite'].includes(submission.transactionType);
+
+    if (reusesVehicle) {
       try {
         await Vehicle.collection.dropIndex('vin_1');
       } catch (indexErr) {
@@ -27,7 +30,7 @@ exports.createVehicle = async (req, res) => {
     }
 
     // Retry-safe: update this transaction's vehicle instead of creating duplicates.
-    const existingForSubmission = submission.transactionType === 'Policy Change'
+    const existingForSubmission = reusesVehicle
       ? await Vehicle.findOne({ submissionId: actualSubmissionId })
       : await Vehicle.findOne({
         submissionId: actualSubmissionId,
@@ -41,7 +44,7 @@ exports.createVehicle = async (req, res) => {
     }
 
     // VIN uniqueness is not a policy-change constraint. It may be retained or revised.
-    if (submission.transactionType !== 'Policy Change') {
+    if (!reusesVehicle) {
       const duplicateVin = await Vehicle.findOne({ vin: req.body.vin });
       if (duplicateVin) {
         return res.status(409).json({ message: `A vehicle with VIN ${req.body.vin} already exists` });

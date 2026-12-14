@@ -142,7 +142,7 @@ export default function CommercialVehicle() {
   }, [coverages]);
 
   useEffect(() => {
-    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+    if (!(state?.isPolicyChange || state?.isRewrite) || !state?.originalSubmissionId) return;
 
     getVehiclesBySubmission(state.originalSubmissionId)
       .then((vehicles) => {
@@ -156,13 +156,17 @@ export default function CommercialVehicle() {
           vin: vehicle.vin || prev.vin,
           licensePlate: vehicle.licensePlate || prev.licensePlate,
           stateRegistered: vehicle.stateRegistered || prev.stateRegistered,
+          vehicleType: vehicle.vehicleType || prev.vehicleType,
+          vehicleUse: vehicle.vehicleUse || prev.vehicleUse,
+          weightClass: vehicle.weightClass || prev.weightClass,
+          dotVehicleNo: vehicle.dotVehicleNo || prev.dotVehicleNo,
         }));
         if (Array.isArray(vehicle.coverages) && vehicle.coverages.length > 0) {
           setCoverages(vehicle.coverages);
         }
       })
       .catch(() => {});
-  }, [state?.isPolicyChange, state?.originalSubmissionId]);
+  }, [state?.isPolicyChange, state?.isRewrite, state?.originalSubmissionId]);
 
   // ─── Coverage toggle (mandatory coverage cannot be deselected) ────────
   const handleCoverageChange = (coverageName) => {

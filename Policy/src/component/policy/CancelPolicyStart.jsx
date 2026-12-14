@@ -34,7 +34,10 @@ export const CANCELLATION_REASONS = {
   ],
 };
 
-const REFUND_METHOD = "Pro rata";
+// Insured + "Policy not-taken" is a Flat cancellation (full refund); everything
+// else is Pro rata. The server applies the same rule when it quotes and binds.
+export const refundMethodFor = (source, reason) =>
+  source === "Insured" && /policy\s+not[\s-]*taken/i.test(reason || "") ? "Flat" : "Pro rata";
 
 const toInputDate = (date) => {
   const value = date ? new Date(date) : new Date();
@@ -96,6 +99,8 @@ export default function CancelPolicyStart() {
     return () => { active = false; };
   }, [policyNumber]);
 
+  const refundMethod = refundMethodFor(source, reason);
+
   const handleSourceChange = (value) => {
     setSource(value);
     setReason(CANCELLATION_REASONS[value][0]);
@@ -116,6 +121,8 @@ export default function CancelPolicyStart() {
       const result = await quoteCancellation(policyNumber, {
         cancellationEffectiveDate: effectiveDate,
         reasonDescription,
+        source,
+        reason,
       });
       navigate(`/policy-summary/cancel/${policyNumber}/confirmation`, {
         state: {
@@ -127,7 +134,7 @@ export default function CancelPolicyStart() {
             source,
             reason,
             reasonDescription,
-            refundMethod: REFUND_METHOD,
+            refundMethod: result.quote?.refundMethod || refundMethod,
             cancellationEffectiveDate: effectiveDate,
           },
         },
@@ -198,7 +205,7 @@ export default function CancelPolicyStart() {
             inputProps={{ maxLength: 1000 }} sx={{ "& .MuiInputBase-root": { fontSize: 12 } }} fullWidth aria-label="Reason Description" />
 
           <div style={labelCell}>Refund Method</div>
-          <div style={{ ...labelCell, fontWeight: 600 }}>{REFUND_METHOD}</div>
+          <div style={{ ...labelCell, fontWeight: 600 }}>{refundMethod}</div>
 
           <div style={labelCell}>Cancellation Effective Date {required}</div>
           <TextField size="small" type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)}

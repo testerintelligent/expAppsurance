@@ -108,6 +108,8 @@ export default function Payment() {
         accountDetails,
         policyNumber,
         isPolicyChange: Boolean(state?.isPolicyChange),
+        isRewrite: Boolean(state?.isRewrite),
+        rewriteType: state?.rewriteType || null,
         originalPolicyNumber: state?.originalPolicyNumber || null,
         originalSubmissionId: state?.originalSubmissionId || null,
         productType: state?.productName || "Auto",

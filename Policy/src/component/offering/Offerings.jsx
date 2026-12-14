@@ -92,7 +92,7 @@ export default function Offerings() {
       </div>
 
       <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 2, pb: 2, border: "none !important" }}>
-        {state?.isPolicyChange && (
+        {(state?.isPolicyChange || state?.isRewrite) && (
           <Button variant="outlined" color="error" size="small" onClick={handleExitTransaction}>Withdraw Transaction</Button>
         )}
         <Button variant="outlined" size="small" onClick={handleExitTransaction}>Cancel</Button>

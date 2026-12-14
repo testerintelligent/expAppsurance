@@ -186,7 +186,7 @@ export default function Driver() {
 
   // Prefill personal driver form directly from the original policy submission during policy change
   useEffect(() => {
-    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+    if (!(state?.isPolicyChange || state?.isRewrite) || !state?.originalSubmissionId) return;
 
     getDriversBySubmission(state.originalSubmissionId)
       .then((drivers) => {
@@ -216,7 +216,7 @@ export default function Driver() {
         }));
       })
       .catch(() => {});
-  }, [state?.isPolicyChange, state?.originalSubmissionId]);
+  }, [state?.isPolicyChange, state?.isRewrite, state?.originalSubmissionId]);
 
   // Validate both Contact and Roles tabs
 
