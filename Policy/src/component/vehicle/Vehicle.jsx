@@ -62,7 +62,7 @@ export default function Vehicle() {
   );
 
   useEffect(() => {
-    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+    if (!(state?.isPolicyChange || state?.isRewrite) || !state?.originalSubmissionId) return;
 
     getVehiclesBySubmission(state.originalSubmissionId)
       .then((vehicles) => {
@@ -82,7 +82,7 @@ export default function Vehicle() {
         }
       })
       .catch(() => {});
-  }, [state?.isPolicyChange, state?.originalSubmissionId]);
+  }, [state?.isPolicyChange, state?.isRewrite, state?.originalSubmissionId]);
 
   const handleCoverageChange = (coverage) => {
     if (coverage === "Third-Party Liability") return;

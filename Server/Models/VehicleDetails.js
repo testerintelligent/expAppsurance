@@ -11,6 +11,12 @@ const vehicleSchema = new mongoose.Schema({
   licensePlate: { type: String, required: true },
   stateRegistered: { type: String, required: true },
 
+  // Commercial Auto only
+  vehicleType: { type: String },
+  vehicleUse: { type: String },
+  weightClass: { type: String },
+  dotVehicleNo: { type: String },
+
   coverages: [{ type: String }],
 
   createdAt: { type: Date, default: Date.now },

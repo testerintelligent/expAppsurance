@@ -160,7 +160,7 @@ export default function CommercialDriver() {
   };
 
   useEffect(() => {
-    if (!state?.isPolicyChange || !state?.originalSubmissionId) return;
+    if (!(state?.isPolicyChange || state?.isRewrite) || !state?.originalSubmissionId) return;
 
     getDriversBySubmission(state.originalSubmissionId)
       .then((drivers) => {
@@ -189,7 +189,7 @@ export default function CommercialDriver() {
         }));
       })
       .catch(() => {});
-  }, [state?.isPolicyChange, state?.originalSubmissionId]);
+  }, [state?.isPolicyChange, state?.isRewrite, state?.originalSubmissionId]);
 
   return (
     <Box sx={{ maxWidth: 1100, mx: 0 }}>

@@ -25,6 +25,7 @@ const PolicyIssuance = lazy(() => import("./component/policy/PolicyIssuance"));
 const PolicySearch = lazy(() => import("./component/policy/PolicySearch"));
 const PolicySummary = lazy(() => import("./component/policy/PolicySummary"));
 const PolicyForms = lazy(() => import("./component/policy/PolicyForms"));
+const RewritePolicy = lazy(() => import("./component/policy/RewritePolicy"));
 const PolicyDocuments = lazy(() => import("./component/policy/PolicyDocuments"));
 const ChangePolicyStart = lazy(() => import("./component/policy/ChangePolicyStart"));
 const CancelPolicyStart = lazy(() => import("./component/policy/CancelPolicyStart"));
@@ -113,6 +114,14 @@ function App() {
               <Route
                 path="/policy-summary/renew/:policyNumber"
                 element={<div style={{ padding: 24 }}><h2>Renew Policy</h2><p>Renewal transaction setup is ready for implementation.</p></div>}
+              />
+              <Route
+                path="/policy-summary/rewrite/:policyNumber"
+                element={<RewritePolicy type="Full Term" />}
+              />
+              <Route
+                path="/policy-summary/rewrite-remainder/:policyNumber"
+                element={<RewritePolicy type="Remainder of Term" />}
               />
               <Route path="/renewals" element={
                 <div style={{ padding: 24, fontFamily: "sans-serif", color: "#2d3e52" }}>
