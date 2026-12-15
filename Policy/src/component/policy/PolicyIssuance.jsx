@@ -32,14 +32,16 @@ export default function PolicyIssuance() {
   // --- Extract info ---
   const policy = state?.policy || {};
   const submissionId = policy.submissionId || state?.submissionId || "-";
-  const accountNumber = policy.accountId || state?.accountNumber || "-";
+  // policy.accountId is the account's database id, so the account number comes from the flow state
+  const accountNumber = state?.accountNumber || "-";
   const contact = state?.contact || {};
   const policyHolder = contact.firstName
     ? `${contact.firstName} ${contact.lastName}`
     : "-";
-  const policyNumber = policy.policyNumber || "N/A";
-  const effectiveDate = policy.effectiveDate || state?.effectiveDate || "N/A";
-  const expiryDate = policy.expiryDate || state?.expiryDate || "N/A";
+  const policyNumber = policy.policyNumber || state?.policyNumber || "N/A";
+  // Same YYYY-MM-DD values as the rest of the flow
+  const effectiveDate = state?.effectiveDate || policy.effectiveDate || "N/A";
+  const expiryDate = state?.expiryDate || policy.expiryDate || "N/A";
   const coverages = policy.coverages || state?.coverages || [];
 
   // ----------- PREMIUM CALCULATION (from Quote screen data) -------------
@@ -162,7 +164,7 @@ export default function PolicyIssuance() {
 
       {/* Actions */}
       <div style={{ marginTop: 16, paddingBottom: 16, display: "flex", justifyContent: "flex-end" }}>
-        <Button variant="contained" color="success" startIcon={<HomeIcon />} onClick={() => { clearWorkflowState(); navigate("/", { replace: true }); }} size="small" sx={{ textTransform: "none" }}>
+        <Button variant="contained" color="success" startIcon={<HomeIcon />} onClick={() => { clearWorkflowState(); navigate("/policy", { replace: true }); }} size="small" sx={{ textTransform: "none" }}>
           Confirm & Close
         </Button>
       </div>

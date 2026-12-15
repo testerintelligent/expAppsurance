@@ -15,13 +15,16 @@ const submissionSchema = new mongoose.Schema({
   effectiveDate: { type: Date, required: true },
   expirationDate: { type: Date, required: true },
   writtenDate: { type: Date, required: true },
+  organization: { type: String, default: '' },
+  producerCode: { type: String, default: '' },
   offering: { type: String, enum: ['Basic Program', 'Standard Program', 'Premium Program'] },
   // Policy transaction metadata
-  transactionType: { type: String, enum: ['New Business', 'Policy Change', 'Renewal', 'Cancellation', 'Rewrite'], default: 'New Business', index: true },
+  transactionType: { type: String, enum: ['New Business', 'Policy Change', 'Renewal', 'Cancellation', 'Rewrite', 'Reinstatement'], default: 'New Business', index: true },
   transactionStatus: { type: String, enum: ['Draft', 'In Progress', 'Withdrawn', 'Completed'], default: 'Draft', index: true },
   originalPolicyNumber: { type: String, default: null, index: true },
   originalSubmissionId: { type: String, default: null, index: true },
   description: { type: String, default: '', trim: true, maxlength: 1000 },
+  reinstatementReason: { type: String, default: '' },
   // Qualification answers
   ...qualificationFields,
   createdAt: { type: Date, default: Date.now },

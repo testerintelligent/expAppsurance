@@ -17,6 +17,9 @@ const policySchema = new mongoose.Schema({
   productType: { type: String, required: true },
   effectiveDate: { type: Date, required: true },
   expiryDate: { type: Date, required: true },
+  termType: { type: String },
+  writtenDate: { type: Date },
+  producerCode: { type: String },
   totalPremium: { type: Number, required: true },
   taxes: { type: Number, required: true },
   totalCost: { type: Number, required: true },
@@ -36,6 +39,18 @@ const policySchema = new mongoose.Schema({
     earnedTaxes: { type: Number },
     refundAmount: { type: Number },
     cancelledAt: { type: Date },
+  },
+  // Earlier cancellations that were undone by a reinstatement
+  cancellationHistory: [{ type: mongoose.Schema.Types.Mixed }],
+  reinstatement: {
+    submissionId: { type: String },
+    reason: { type: String },
+    reasonDescription: { type: String },
+    effectiveDate: { type: Date },
+    premiumCharged: { type: Number },
+    taxesCharged: { type: Number },
+    totalCharged: { type: Number },
+    reinstatedAt: { type: Date },
   },
   // Rewrite (Full Term): links a Flat-cancelled policy and the policy that replaced it
   rewrittenFrom: { type: String, default: null },

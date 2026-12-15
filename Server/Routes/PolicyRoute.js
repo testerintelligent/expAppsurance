@@ -10,5 +10,8 @@ router.get("/policysearchforClaim", policyController.getAllPoliciesWithContactAn
 router.get("/getPoliciesForClaims", policyController.getPoliciesForClaim);
 router.post("/quoteCancellation/:policyNumber", policyController.quoteCancellation);
 router.post("/cancelPolicy/:policyNumber", policyController.cancelPolicy);
+router.get("/reinstatement/:policyNumber", policyController.getReinstatement);
+router.post("/reinstatement/:policyNumber", policyController.saveReinstatement);
+router.post("/reinstatePolicy/:policyNumber", policyController.reinstatePolicy);
 
 module.exports = router;

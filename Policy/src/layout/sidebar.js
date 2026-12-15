@@ -22,6 +22,7 @@ import {
   DescriptionOutlined as FormsIcon,
   FolderOutlined as DocumentsIcon,
   RestorePage as RewriteIcon,
+  SettingsBackupRestore as ReinstateIcon,
 } from "@mui/icons-material";
 import api from "../utils/api";
 import { rewriteTypeFor, REWRITE_FULL_TERM, REWRITE_REMAINDER } from "../utils/rewriteEligibility";
@@ -40,7 +41,7 @@ const Sidebar = () => {
 
   const pathParts = location.pathname.split("/").filter(Boolean);
   const isPolicySummary = location.pathname.startsWith("/policy-summary");
-  const activePolicyNumber = ["forms", "documents", "change", "cancel", "renew", "rewrite", "rewrite-remainder"].includes(pathParts[1])
+  const activePolicyNumber = ["forms", "documents", "change", "cancel", "renew", "rewrite", "rewrite-remainder", "reinstate"].includes(pathParts[1])
     ? pathParts[2]
     : pathParts[1];
 
@@ -49,10 +50,13 @@ const Sidebar = () => {
   // A cancelled policy can't be cancelled again, so it hides Cancel Policy.
   const [rewriteType, setRewriteType] = React.useState(null);
   const [isCancelled, setIsCancelled] = React.useState(false);
+  // Reinstate is offered for a cancelled policy unless a rewrite already replaced it
+  const [canReinstate, setCanReinstate] = React.useState(false);
   React.useEffect(() => {
     if (!isPolicySummary || !activePolicyNumber) {
       setRewriteType(null);
       setIsCancelled(false);
+      setCanReinstate(false);
       return undefined;
     }
     let cancelled = false;
@@ -63,12 +67,14 @@ const Sidebar = () => {
         if (!cancelled) {
           setRewriteType(rewriteTypeFor(policy, res.data?.termType));
           setIsCancelled(policy.status === "Cancelled");
+          setCanReinstate(policy.status === "Cancelled" && !policy.rewrittenTo);
         }
       })
       .catch(() => {
         if (!cancelled) {
           setRewriteType(null);
           setIsCancelled(false);
+          setCanReinstate(false);
         }
       });
     return () => {
@@ -82,6 +88,9 @@ const Sidebar = () => {
       ? []
       : [{ label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> }]),
     { label: "Renew Policy", path: `/policy-summary/renew/${activePolicyNumber || ""}`, icon: <RenewalsIcon /> },
+    ...(canReinstate
+      ? [{ label: "Reinstate Policy", path: `/policy-summary/reinstate/${activePolicyNumber}`, icon: <ReinstateIcon /> }]
+      : []),
     ...(rewriteType === REWRITE_FULL_TERM
       ? [{ label: "Rewrite (Full Term)", path: `/policy-summary/rewrite/${activePolicyNumber}`, icon: <RewriteIcon /> }]
       : []),

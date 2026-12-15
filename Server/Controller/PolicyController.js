@@ -29,6 +29,9 @@ exports.createPolicy = async (req, res) => {
       originalSubmissionId,
       policyNumber: suppliedPolicyNumber,
       paymentRef: suppliedPaymentRef,
+      termType,
+      writtenDate,
+      producerCode,
     } = req.body;
 
     console.log("📤 Creating policy with submission:", submissionId);
@@ -164,6 +167,9 @@ exports.createPolicy = async (req, res) => {
       paymentRef,
       status: "In Force",
       rewrittenFrom: rewrittenPolicy ? rewrittenPolicy.policyNumber : null,
+      termType: termType || undefined,
+      writtenDate: writtenDate ? new Date(writtenDate) : undefined,
+      producerCode: producerCode || undefined,
       rewriteType: rewrittenPolicy ? rewriteType || REWRITE_FULL_TERM : null,
       submissionIds: [{
         submissionId,
@@ -406,8 +412,12 @@ exports.quoteCancellation = async (req, res) => {
     const { policyNumber } = req.params;
     const { cancellationEffectiveDate, reasonDescription, source, reason } = req.body;
 
-    const { policy, cancelAt, status, message } = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
-    if (!policy) return res.status(status).json({ message });
+    const method = refundMethodFor(source, reason);
+    const loaded = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
+    if (!loaded.policy) return res.status(loaded.status).json({ message: loaded.message });
+    const { policy } = loaded;
+    // Flat cancellations take effect from the policy effective date
+    const cancelAt = method === "Flat" ? new Date(policy.effectiveDate) : loaded.cancelAt;
 
     const submission = await Submission.create({
       accountId: policy.accountId?._id || policy.accountId,
@@ -429,7 +439,8 @@ exports.quoteCancellation = async (req, res) => {
       submissionId: submission.submissionId,
       policy,
       vehicle: vehicles,
-      quote: computeCancellation(policy, cancelAt, refundMethodFor(source, reason)),
+      quote: computeCancellation(policy, cancelAt, method),
+      cancellationEffectiveDate: cancelAt,
     });
   } catch (err) {
     console.error("Error quoting cancellation:", err);
@@ -447,11 +458,13 @@ exports.cancelPolicy = async (req, res) => {
       return res.status(400).json({ message: "Cancellation source and reason are required" });
     }
 
-    const { policy, cancelAt, status, message } = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
-    if (!policy) return res.status(status).json({ message });
-
     // Derived on the server so the stored method always matches source + reason
     const method = refundMethodFor(source, reason);
+    const loaded = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
+    if (!loaded.policy) return res.status(loaded.status).json({ message: loaded.message });
+    const { policy } = loaded;
+    // Flat cancellations take effect from the policy effective date
+    const cancelAt = method === "Flat" ? new Date(policy.effectiveDate) : loaded.cancelAt;
     const quote = computeCancellation(policy, cancelAt, method);
 
     policy.status = "Cancelled";
@@ -492,6 +505,305 @@ exports.cancelPolicy = async (req, res) => {
   } catch (err) {
     console.error("Error cancelling policy:", err);
     res.status(500).json({ message: "Server error while cancelling policy", error: err.message });
+  }
+};
+
+// ─── Reinstatement ───────────────────────────────────────────────────────────
+// A cancelled policy can be reinstated from its cancellation effective date, so
+// coverage continues with no gap. The insured is charged back what the
+// cancellation refunded.
+
+const REINSTATEMENT_REASONS = [
+  "Payment received",
+  "Cancelled in error",
+  "Insured request",
+  "Underwriter approval",
+  "Other",
+];
+
+// Cancellation reasons that need underwriter approval before reinstatement
+const UW_REVIEW_CANCELLATION_REASONS = [/fraud/i, /criminal conduct/i];
+const LAPSE_REVIEW_DAYS = 30;
+
+// Validates the request and returns { policy } or { status, message }
+const loadReinstatablePolicy = async (policyNumber) => {
+  const policy = await Policy.findOne({ policyNumber });
+  if (!policy) return { status: 404, message: "Policy not found" };
+  if (policy.status !== "Cancelled") return { status: 400, message: "Only a cancelled policy can be reinstated" };
+  if (policy.rewrittenTo) {
+    return { status: 400, message: `Policy was rewritten as ${policy.rewrittenTo} and can't be reinstated` };
+  }
+  return { policy };
+};
+
+const computeReinstatement = (policy) => {
+  const c = policy.cancellation || {};
+  const premium = Math.max(0, Math.round((policy.totalPremium || 0) - (c.earnedPremium || 0)));
+  const taxes = Math.max(0, Math.round((policy.taxes || 0) - (c.earnedTaxes || 0)));
+  return {
+    reinstatementEffectiveDate: c.effectiveDate || policy.effectiveDate,
+    cancellationReason: c.reason || "",
+    refundMethod: c.refundMethod || "",
+    premium,
+    taxes,
+    totalCharge: premium + taxes,
+    totalCost: policy.totalCost || 0,
+  };
+};
+
+// Same rule and issue id as the submission flow (Policy Review): drivers must be 18+
+const MIN_DRIVER_AGE = 18;
+const UNDERAGE_ISSUE_ID = "driver-underage";
+const ageOn = (dob, on) => {
+  if (!dob) return null;
+  const birth = new Date(dob);
+  if (Number.isNaN(birth.getTime())) return null;
+  const at = new Date(on);
+  let age = at.getFullYear() - birth.getFullYear();
+  const m = at.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && at.getDate() < birth.getDate())) age -= 1;
+  return age;
+};
+
+// Underwriting issues for a reinstatement, in the Risk Analysis page's shape.
+// Blocking points: "Blocks Quote" / "Blocks Bind" / "Informational".
+const reinstatementIssues = async (policy, drivers) => {
+  const c = policy.cancellation || {};
+  const issue = (fields) => ({ status: "Open", history: [], ...fields });
+  const issues = [];
+
+  const policyDrivers = drivers || (await Driver.find({ submissionId: policy.submissionId }).lean());
+  const underage = policyDrivers
+    .map((d) => ({ d, age: ageOn(d.dateOfBirth, new Date()) }))
+    .find(({ age }) => age === null || age < MIN_DRIVER_AGE);
+  if (underage) {
+    const name = `${underage.d.firstName || ""} ${underage.d.lastName || ""}`.trim() || "Driver";
+    issues.push(
+      issue({
+        id: UNDERAGE_ISSUE_ID,
+        shortName: `Driver under ${MIN_DRIVER_AGE}`,
+        value: underage.age === null ? "No DOB" : underage.age,
+        description:
+          underage.age === null
+            ? `Driver ${name} has no valid date of birth. Minimum driver age is ${MIN_DRIVER_AGE} years.`
+            : `Driver ${name} is ${underage.age} years old. Minimum driver age is ${MIN_DRIVER_AGE} years.`,
+        blocking: "Blocks Quote",
+      })
+    );
+  }
+
+  if (UW_REVIEW_CANCELLATION_REASONS.some((rx) => rx.test(c.reason || ""))) {
+    issues.push(
+      issue({
+        id: "reinstate-cancel-reason",
+        shortName: "Cancellation reason needs review",
+        value: c.reason,
+        description: `The policy was cancelled for "${c.reason}". An underwriter must approve the reinstatement.`,
+        blocking: "Blocks Bind",
+      })
+    );
+  }
+
+  const since = c.effectiveDate ? Math.floor((Date.now() - new Date(c.effectiveDate).getTime()) / DAY_MS) : 0;
+  if (since > LAPSE_REVIEW_DAYS) {
+    issues.push(
+      issue({
+        id: "reinstate-lapse",
+        shortName: "Coverage lapse",
+        value: `${since} days`,
+        description: `The cancellation took effect more than ${LAPSE_REVIEW_DAYS} days ago. Confirm there were no losses since then.`,
+        blocking: "Informational",
+      })
+    );
+  }
+  return issues;
+};
+
+// Issues that stop a reinstatement from binding unless an underwriter approved them
+const unapprovedBlockers = (issues, approvedIssueIds = []) =>
+  issues.filter(
+    (i) => (i.blocking === "Blocks Quote" || i.blocking === "Blocks Bind") && !approvedIssueIds.includes(i.id)
+  );
+
+// Term details shown on the Start Reinstatement page
+const reinstatementTerm = async (policy) => {
+  const termType = await termTypeOf(policy);
+  const history = Array.isArray(policy.submissionIds) ? policy.submissionIds : [];
+  return {
+    termType,
+    termNumber: 1 + history.filter((h) => h && h.transactionType === "Renewal").length,
+  };
+};
+
+const findReinstatementDraft = (policyNumber) =>
+  Submission.findOne({
+    originalPolicyNumber: policyNumber,
+    transactionType: "Reinstatement",
+    transactionStatus: { $in: ["Draft", "In Progress"] },
+  }).sort({ createdAt: -1 });
+
+// Everything the Start Reinstatement page needs, including any saved draft
+exports.getReinstatement = async (req, res) => {
+  try {
+    const { policyNumber } = req.params;
+    const { policy, status, message } = await loadReinstatablePolicy(policyNumber);
+    if (!policy) return res.status(status).json({ message });
+
+    const draft = await findReinstatementDraft(policyNumber);
+    const [account, drivers, vehicles] = await Promise.all([
+      Account.findById(policy.accountId).lean(),
+      Driver.find({ submissionId: policy.submissionId }).lean(),
+      Vehicle.find({ submissionId: policy.submissionId }).lean(),
+    ]);
+    const contact =
+      (policy.contactId && (await Contact.findById(policy.contactId).lean())) ||
+      (account?.customerId ? await Contact.findById(account.customerId).lean() : null);
+
+    res.status(200).json({
+      policy,
+      account,
+      contact,
+      driver: drivers[0] || null,
+      vehicle: vehicles[0] || null,
+      ...(await reinstatementTerm(policy)),
+      reasons: REINSTATEMENT_REASONS,
+      draft: draft
+        ? {
+            submissionId: draft.submissionId,
+            writtenDate: draft.writtenDate,
+            reason: draft.reinstatementReason || "",
+            reasonDescription: draft.description || "",
+            transactionStatus: draft.transactionStatus,
+          }
+        : null,
+      quote: computeReinstatement(policy),
+      uwIssues: await reinstatementIssues(policy, drivers),
+    });
+  } catch (err) {
+    console.error("Error loading reinstatement:", err);
+    res.status(500).json({ message: "Server error while loading reinstatement", error: err.message });
+  }
+};
+
+// Create or update the Reinstatement submission (Save draft / Next / Quote)
+exports.saveReinstatement = async (req, res) => {
+  try {
+    const { policyNumber } = req.params;
+    const { reason, reasonDescription, draft: isDraft } = req.body;
+
+    const { policy, status, message } = await loadReinstatablePolicy(policyNumber);
+    if (!policy) return res.status(status).json({ message });
+    if (reason && !REINSTATEMENT_REASONS.includes(reason)) {
+      return res.status(400).json({ message: "Invalid reinstatement reason" });
+    }
+    if (!isDraft && !reason) return res.status(400).json({ message: "Reinstatement reason is required" });
+
+    const { termType } = await reinstatementTerm(policy);
+    const transactionStatus = isDraft ? "Draft" : "In Progress";
+
+    let submission = await findReinstatementDraft(policyNumber);
+    if (submission) {
+      submission.reinstatementReason = reason || "";
+      submission.description = reasonDescription || "";
+      submission.transactionStatus = transactionStatus;
+      await submission.save();
+    } else {
+      submission = await Submission.create({
+        accountId: policy.accountId,
+        product: policy.productType,
+        termType: termType || "12 months",
+        effectiveDate: policy.cancellation?.effectiveDate || policy.effectiveDate,
+        expirationDate: policy.expiryDate,
+        writtenDate: new Date(),
+        transactionType: "Reinstatement",
+        transactionStatus,
+        originalPolicyNumber: policyNumber,
+        originalSubmissionId: policy.submissionId,
+        reinstatementReason: reason || "",
+        description: reasonDescription || "",
+      });
+    }
+
+    res.status(200).json({
+      submissionId: submission.submissionId,
+      writtenDate: submission.writtenDate,
+      transactionStatus: submission.transactionStatus,
+      quote: computeReinstatement(policy),
+      uwIssues: await reinstatementIssues(policy),
+    });
+  } catch (err) {
+    console.error("Error saving reinstatement:", err);
+    res.status(500).json({ message: "Server error while saving reinstatement", error: err.message });
+  }
+};
+
+// Bind: the policy goes back In Force from the cancellation effective date
+exports.reinstatePolicy = async (req, res) => {
+  try {
+    const { policyNumber } = req.params;
+    const { submissionId, approvedIssueIds } = req.body;
+
+    const { policy, status, message } = await loadReinstatablePolicy(policyNumber);
+    if (!policy) return res.status(status).json({ message });
+
+    const submission = submissionId
+      ? await Submission.findOne({ submissionId, transactionType: "Reinstatement", originalPolicyNumber: policyNumber })
+      : null;
+    if (!submission || !["Draft", "In Progress"].includes(submission.transactionStatus)) {
+      return res.status(400).json({ message: "Open reinstatement transaction not found" });
+    }
+    if (!submission.reinstatementReason) {
+      return res.status(400).json({ message: "Reinstatement reason is required" });
+    }
+    const blockers = unapprovedBlockers(
+      await reinstatementIssues(policy),
+      Array.isArray(approvedIssueIds) ? approvedIssueIds : []
+    );
+    if (blockers.length) {
+      return res.status(400).json({
+        message: `${blockers.length} UW issue(s) must be approved on Risk Analysis before reinstating`,
+        uwIssues: blockers,
+      });
+    }
+
+    const quote = computeReinstatement(policy);
+    // cancellation is a nested path, so read a plain copy from the whole document
+    const cancellation = policy.toObject().cancellation || null;
+
+    policy.status = "In Force";
+    policy.cancellationHistory = [...(policy.cancellationHistory || []), cancellation].filter(Boolean);
+    policy.cancellation = undefined;
+    policy.reinstatement = {
+      submissionId: submission.submissionId,
+      reason: submission.reinstatementReason,
+      reasonDescription: submission.description || "",
+      effectiveDate: quote.reinstatementEffectiveDate,
+      premiumCharged: quote.premium,
+      taxesCharged: quote.taxes,
+      totalCharged: quote.totalCharge,
+      reinstatedAt: new Date(),
+    };
+
+    const history = Array.isArray(policy.submissionIds) ? policy.submissionIds.filter(Boolean) : [];
+    if (!history.some((item) => item.submissionId === submission.submissionId)) {
+      history.push({
+        submissionId: submission.submissionId,
+        transactionType: "Reinstatement",
+        effectiveDate: quote.reinstatementEffectiveDate,
+        status: "Completed",
+      });
+    }
+    policy.submissionIds = history;
+
+    const savedPolicy = await policy.save();
+    submission.transactionStatus = "Completed";
+    submission.submissionStatus = "Approved";
+    await submission.save();
+
+    res.status(200).json({ message: "Policy reinstated", policy: savedPolicy, quote });
+  } catch (err) {
+    console.error("Error reinstating policy:", err);
+    res.status(500).json({ message: "Server error while reinstating policy", error: err.message });
   }
 };
 

@@ -110,6 +110,9 @@ export default function Payment() {
         isPolicyChange: Boolean(state?.isPolicyChange),
         isRewrite: Boolean(state?.isRewrite),
         rewriteType: state?.rewriteType || null,
+        termType: state?.termType || undefined,
+        writtenDate: state?.writtenDate || undefined,
+        producerCode: state?.producerCode || undefined,
         originalPolicyNumber: state?.originalPolicyNumber || null,
         originalSubmissionId: state?.originalSubmissionId || null,
         productType: state?.productName || "Auto",
@@ -117,7 +120,9 @@ export default function Payment() {
 
       console.log("Creating policy with data:", policyData);
 
-      const newPolicy = await createPolicy(policyData);
+      // The API answers { message, policy, account }
+      const response = await createPolicy(policyData);
+      const newPolicy = response?.policy || response || {};
 
       const invoiceData = {
         policyNumber: policyData.policyNumber,
@@ -136,7 +141,7 @@ export default function Payment() {
         state: {
           ...state,
           policy: newPolicy,
-          policyNumber: newPolicy.policyNumber,
+          policyNumber: newPolicy.policyNumber || policyData.policyNumber,
           billingMethod,
           paymentSchedule,
           accountDetails,

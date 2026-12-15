@@ -432,7 +432,9 @@ export default function CommercialDriver() {
       <Box sx={{ display: "flex", justifyContent: "space-between", mt: 2, pb: 2 }}>
         <Button
           variant="text" size="small"
-          onClick={() => navigate("/qualification", { state: { ...state, driverForm: formData } })}
+          onClick={() =>
+            navigate(state?.isRewrite ? "/offerings" : "/qualification", { state: { ...state, driverForm: formData } })
+          }
         >
           Back
         </Button>
