@@ -554,7 +554,7 @@ export default function Driver() {
 
           {/* Next button */}
           <Box sx={{ display: "flex", justifyContent: "space-between", mt: 2, pb: 2, border: "none !important" }}>
-            <Button variant="text" size="small" disableElevation sx={{ border: "none", boxShadow: "none" }} onClick={() => navigate("/qualification", { state })}>Back</Button>
+            <Button variant="text" size="small" disableElevation sx={{ border: "none", boxShadow: "none" }} onClick={() => navigate(state?.isRewrite ? "/offerings" : "/qualification", { state })}>Back</Button>
             <Button variant="contained" size="small" disableElevation sx={{ border: "none", boxShadow: "none" }} onClick={handleNext}>Next</Button>
           </Box>
         </>

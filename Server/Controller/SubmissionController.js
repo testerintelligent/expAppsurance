@@ -6,7 +6,7 @@ const Qualification = require('../Models/Qualification');
 // Create a new submission
 exports.createSubmission = async (req, res) => {
   try {
-    const { accountId, product, termType, effectiveDate, expirationDate, writtenDate, transactionType, transactionStatus, originalPolicyNumber, originalSubmissionId, description } = req.body;
+    const { accountId, product, termType, effectiveDate, expirationDate, writtenDate, transactionType, transactionStatus, originalPolicyNumber, originalSubmissionId, description, organization, producerCode } = req.body;
 
     // Check if account exists
     const account = await AccountDetails.findById(accountId);
@@ -19,6 +19,8 @@ exports.createSubmission = async (req, res) => {
       effectiveDate,
       expirationDate,
       writtenDate,
+      organization: organization || '',
+      producerCode: producerCode || '',
       transactionType: transactionType || 'New Business',
       transactionStatus: transactionStatus || 'Draft',
       originalPolicyNumber: originalPolicyNumber || null,

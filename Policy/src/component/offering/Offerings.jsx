@@ -37,6 +37,12 @@ export default function Offerings() {
       if (state?.submissionId) {
         await updateSubmissionOffering(state.submissionId, offering, {});
       }
+      // A rewrite re-issues an existing policy, so it skips Qualification
+      if (state?.isRewrite) {
+        const driverPath = state?.productName === "Commercial Auto" ? "/commercial-driver" : "/driver";
+        navigate(driverPath, { state: { ...state, offering } });
+        return;
+      }
       navigate("/qualification", { state: { ...state, offering } });
     } catch (err) {
       setErrorMsg(err.response?.data?.message || "Failed to save offering selection");

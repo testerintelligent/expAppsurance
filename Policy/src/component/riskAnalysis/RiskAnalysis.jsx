@@ -73,8 +73,19 @@ export default function RiskAnalysis() {
 
   /* ─────────── actions ─────────── */
   const isCommercial = (state.productName || "").toLowerCase().includes("commercial");
+
+  // Reinstatement opens this page from the policy's Reinstate screen and returns there,
+  // carrying the UW issue decisions made here.
+  const reinstatement = state.isReinstatement ? state.reinstatement || {} : null;
+  const backToReinstatement = (step) =>
+    navigate(`/policy-summary/reinstate/${reinstatement.policyNumber}`, {
+      state: { reinstatement: { ...reinstatement, step, uwIssues: issues } },
+    });
+
   const handleBack = () =>
-    navigate(isCommercial ? "/commercial-vehicle" : "/vehicle", { state: currentState() });
+    reinstatement
+      ? backToReinstatement("start")
+      : navigate(isCommercial ? "/commercial-vehicle" : "/vehicle", { state: currentState() });
 
   // Apply a status change to the given issue ids. `action` is what goes in History.
   const changeIssueStatus = (ids, newStatus, action = newStatus) => {
@@ -104,6 +115,10 @@ export default function RiskAnalysis() {
     if (blockers.length) {
       showToast("error", `${blockers.length} UW issue(s) block quoting. Approve them first.`);
       setTab(0);
+      return;
+    }
+    if (reinstatement) {
+      backToReinstatement("quote");
       return;
     }
     navigate("/policy-review", { state: currentState() });

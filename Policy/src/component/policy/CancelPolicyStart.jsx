@@ -47,15 +47,8 @@ const toInputDate = (date) => {
   return `${year}-${month}-${day}`;
 };
 
-// Default to today, clamped into the policy period
-const defaultCancellationDate = (policy) => {
-  const today = toInputDate();
-  const start = toInputDate(policy.effectiveDate);
-  const end = toInputDate(policy.expiryDate);
-  if (today < start) return start;
-  if (today > end) return end;
-  return today;
-};
+// Defaults to the policy effective date. Pro rata can change it; Flat is locked to it.
+const defaultCancellationDate = (policy) => toInputDate(policy.effectiveDate);
 
 const labelCell = { fontSize: 12, color: "#2d3e52", paddingTop: 8 };
 const required = <span style={{ color: "#e07020", marginLeft: 4 }}>*</span>;
@@ -100,10 +93,25 @@ export default function CancelPolicyStart() {
   }, [policyNumber]);
 
   const refundMethod = refundMethodFor(source, reason);
+  const isFlat = refundMethod === "Flat";
+
+  // A Flat cancellation takes effect from inception: the date is the policy effective date
+  useEffect(() => {
+    if (policy && isFlat) setEffectiveDate(toInputDate(policy.effectiveDate));
+  }, [policy, isFlat]);
 
   const handleSourceChange = (value) => {
     setSource(value);
     setReason(CANCELLATION_REASONS[value][0]);
+    if (policy) setEffectiveDate(defaultCancellationDate(policy));
+  };
+
+  const handleReasonChange = (value) => {
+    // Leaving a Flat reason restores the usual default date
+    if (isFlat && refundMethodFor(source, value) !== "Flat" && policy) {
+      setEffectiveDate(defaultCancellationDate(policy));
+    }
+    setReason(value);
   };
 
   const handleStart = async () => {
@@ -194,7 +202,7 @@ export default function CancelPolicyStart() {
           </TextField>
 
           <div style={labelCell}>Reason {required}</div>
-          <TextField select size="small" value={reason} onChange={(e) => setReason(e.target.value)} sx={{ "& .MuiInputBase-root": { fontSize: 12 } }} fullWidth aria-label="Reason">
+          <TextField select size="small" value={reason} onChange={(e) => handleReasonChange(e.target.value)} sx={{ "& .MuiInputBase-root": { fontSize: 12 } }} fullWidth aria-label="Reason">
             {CANCELLATION_REASONS[source].map((r) => (
               <MenuItem key={r} value={r} sx={{ fontSize: 12 }}>{r}</MenuItem>
             ))}
@@ -209,8 +217,10 @@ export default function CancelPolicyStart() {
 
           <div style={labelCell}>Cancellation Effective Date {required}</div>
           <TextField size="small" type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)}
+            disabled={isFlat}
+            helperText={isFlat ? "Flat cancellation: same as the policy effective date" : ""}
             inputProps={{ min: toInputDate(policy.effectiveDate), max: toInputDate(policy.expiryDate) }}
-            sx={{ "& .MuiInputBase-root": { fontSize: 12 } }} fullWidth aria-label="Cancellation Effective Date" />
+            sx={{ "& .MuiInputBase-root": { fontSize: 12 }, "& .MuiFormHelperText-root": { fontSize: 11, mx: 0 } }} fullWidth aria-label="Cancellation Effective Date" />
         </div>
       )}
 
