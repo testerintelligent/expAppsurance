@@ -83,7 +83,7 @@ export default function Quote() {
 
       const response = await createQuote(quoteData);
 
-      navigate("/payment", {
+      navigate("/quote-forms", {
         state: {
           ...state,
           quoteId: response?.quoteId || "",

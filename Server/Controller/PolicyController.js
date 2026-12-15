@@ -4,6 +4,7 @@ const Contact = require("../Models/ContactDetails");
 const Driver = require("../Models/DriverDetails");
 const Vehicle = require("../Models/VehicleDetails");
 const Submission = require("../Models/SubmissionDetails");
+const { ensurePolicyDocuments } = require("../services/documentService");
 
 exports.createPolicy = async (req, res) => {
   try {
@@ -22,6 +23,8 @@ exports.createPolicy = async (req, res) => {
       paymentSchedule,
       coverages,
       isPolicyChange,
+      isRewrite,
+      rewriteType,
       originalPolicyNumber,
       originalSubmissionId,
       policyNumber: suppliedPolicyNumber,
@@ -119,6 +122,28 @@ exports.createPolicy = async (req, res) => {
       return;
     }
 
+    // --- Rewrite (Full Term): only a policy cancelled Flat, and only once ---
+    let rewrittenPolicy = null;
+    if (isRewrite) {
+      rewrittenPolicy = await Policy.findOne({ policyNumber: originalPolicyNumber, accountId });
+      if (!rewrittenPolicy) {
+        return res.status(404).json({ message: "Original policy not found for this rewrite" });
+      }
+      if (rewrittenPolicy.rewrittenTo) {
+        return res.status(409).json({ message: `Policy was already rewritten as ${rewrittenPolicy.rewrittenTo}` });
+      }
+      const allowed = rewriteTypeFor(rewrittenPolicy, await termTypeOf(rewrittenPolicy));
+      const requested = rewriteType || REWRITE_FULL_TERM;
+      if (allowed !== requested) {
+        return res.status(400).json({
+          message:
+            requested === REWRITE_REMAINDER
+              ? "Rewrite (Remainder of Term) needs a 12-month term and a Pro rata cancellation effective in the future and not on the policy effective date"
+              : "Rewrite (Full Term) needs a Flat refund, or a Pro rata cancellation effective on the policy effective date",
+        });
+      }
+    }
+
     // --- New Policy Creation ---
     const policyNumber = suppliedPolicyNumber || `POL${Date.now()}`;
     const newPolicy = new Policy({
@@ -138,9 +163,11 @@ exports.createPolicy = async (req, res) => {
       policyNumber,
       paymentRef,
       status: "In Force",
+      rewrittenFrom: rewrittenPolicy ? rewrittenPolicy.policyNumber : null,
+      rewriteType: rewrittenPolicy ? rewriteType || REWRITE_FULL_TERM : null,
       submissionIds: [{
         submissionId,
-        transactionType: "New Business",
+        transactionType: rewrittenPolicy ? "Rewrite" : "New Business",
         effectiveDate: new Date(effectiveDate),
         status: "Completed",
       }],
@@ -151,6 +178,11 @@ exports.createPolicy = async (req, res) => {
 
     console.log("✅ Policy saved successfully with ID:", savedPolicy._id);
 
+    if (rewrittenPolicy) {
+      rewrittenPolicy.rewrittenTo = savedPolicy.policyNumber;
+      await rewrittenPolicy.save();
+    }
+
     // Now, update the corresponding account by adding the policy to the `policies` field
     if (!account.policies.some((id) => id.toString() === savedPolicy._id.toString())) {
       account.policies.push(savedPolicy._id);
@@ -158,6 +190,14 @@ exports.createPolicy = async (req, res) => {
     }
 
     console.log("✅ Policy associated with account. Account now has", account.policies.length, "policies");
+
+    // Binding generates the policy's form documents (PF 01 Privacy Notice).
+    // A failure here must not undo the bind — the Documents screen retries.
+    try {
+      await ensurePolicyDocuments(savedPolicy);
+    } catch (docErr) {
+      console.error("⚠️ Could not generate policy documents:", docErr.message);
+    }
 
     res.status(201).json({
       message: "Policy created and associated with account successfully",
@@ -256,6 +296,7 @@ exports.getPolicyByNumber = async (req, res) => {
   res.json({
     policy,
     contact,
+    termType: await termTypeOf(policy),
     account: policy.accountId,
     vehicle: vehicles,
     driver: drivers
@@ -263,18 +304,64 @@ exports.getPolicyByNumber = async (req, res) => {
 };
 
 
+// ─── Rewrite eligibility (mirrors Policy/src/utils/rewriteEligibility.js) ────
+
+const REWRITE_FULL_TERM = "Full Term";
+const REWRITE_REMAINDER = "Remainder of Term";
+const dayKey = (d) => {
+  const v = new Date(d);
+  return v.getFullYear() * 10000 + (v.getMonth() + 1) * 100 + v.getDate();
+};
+function rewriteTypeFor(policy, termType) {
+  if (!policy || policy.status !== "Cancelled" || policy.rewrittenTo) return null;
+  const cancellation = policy.cancellation || {};
+  if (cancellation.refundMethod === "Flat") return REWRITE_FULL_TERM;
+  const isProRata = /^pro\s*rat/i.test(cancellation.refundMethod || "");
+  // Cancelled on the day the policy started: nothing of the term was used
+  if (isProRata && cancellation.effectiveDate && dayKey(cancellation.effectiveDate) === dayKey(policy.effectiveDate)) {
+    return REWRITE_FULL_TERM;
+  }
+  if (
+    isProRata &&
+    /^12\s*months?$/i.test((termType || "").trim()) &&
+    cancellation.effectiveDate
+  ) {
+    const cancelDay = dayKey(cancellation.effectiveDate);
+    if (cancelDay > dayKey(new Date()) && cancelDay !== dayKey(policy.effectiveDate)) return REWRITE_REMAINDER;
+  }
+  return null;
+}
+
+// Term type of the submission that created the policy (its New Business submission)
+async function termTypeOf(policy) {
+  const history = Array.isArray(policy.submissionIds) ? policy.submissionIds : [];
+  const newBusiness = history.find((h) => h && h.transactionType === "New Business");
+  const submissionId = newBusiness?.submissionId || policy.submissionId;
+  if (!submissionId) return null;
+  const submission = await Submission.findOne({ submissionId }).select("termType").lean();
+  return submission?.termType || null;
+}
+
 // ─── Cancellation ────────────────────────────────────────────────────────────
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Pro-rata: the insured pays only for the days the policy was in force.
-const computeCancellation = (policy, cancellationDate) => {
+// Refund method follows the cancellation source and reason:
+//   Insured + "Policy not-taken" → Flat (full refund, nothing earned)
+//   anything else                → Pro rata
+const refundMethodFor = (source, reason) =>
+  source === "Insured" && /policy\s+not[\s-]*taken/i.test(reason || "") ? "Flat" : "Pro rata";
+
+// Pro rata: the insured pays only for the days the policy was in force.
+// Flat: the policy is treated as never in force, so all premium and taxes are refunded.
+const computeCancellation = (policy, cancellationDate, refundMethod = "Pro rata") => {
   const start = new Date(policy.effectiveDate).getTime();
   const end = new Date(policy.expiryDate).getTime();
   const cancelAt = new Date(cancellationDate).getTime();
 
   const termDays = Math.max(1, Math.round((end - start) / DAY_MS));
-  const earnedDays = Math.min(termDays, Math.max(0, Math.round((cancelAt - start) / DAY_MS)));
+  const earnedDays =
+    refundMethod === "Flat" ? 0 : Math.min(termDays, Math.max(0, Math.round((cancelAt - start) / DAY_MS)));
   const earnedFactor = earnedDays / termDays;
 
   const earnedPremium = Math.round((policy.totalPremium || 0) * earnedFactor);
@@ -283,6 +370,7 @@ const computeCancellation = (policy, cancellationDate) => {
   const changeInCost = earnedTotal - (policy.totalCost || 0);
 
   return {
+    refundMethod,
     termDays,
     earnedDays,
     earnedFactor: Number(earnedFactor.toFixed(4)),
@@ -316,7 +404,7 @@ const loadCancellablePolicy = async (policyNumber, cancellationEffectiveDate) =>
 exports.quoteCancellation = async (req, res) => {
   try {
     const { policyNumber } = req.params;
-    const { cancellationEffectiveDate, reasonDescription } = req.body;
+    const { cancellationEffectiveDate, reasonDescription, source, reason } = req.body;
 
     const { policy, cancelAt, status, message } = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
     if (!policy) return res.status(status).json({ message });
@@ -341,7 +429,7 @@ exports.quoteCancellation = async (req, res) => {
       submissionId: submission.submissionId,
       policy,
       vehicle: vehicles,
-      quote: computeCancellation(policy, cancelAt),
+      quote: computeCancellation(policy, cancelAt, refundMethodFor(source, reason)),
     });
   } catch (err) {
     console.error("Error quoting cancellation:", err);
@@ -353,7 +441,7 @@ exports.quoteCancellation = async (req, res) => {
 exports.cancelPolicy = async (req, res) => {
   try {
     const { policyNumber } = req.params;
-    const { submissionId, source, reason, reasonDescription, refundMethod, cancellationEffectiveDate } = req.body;
+    const { submissionId, source, reason, reasonDescription, cancellationEffectiveDate } = req.body;
 
     if (!source || !reason) {
       return res.status(400).json({ message: "Cancellation source and reason are required" });
@@ -362,7 +450,9 @@ exports.cancelPolicy = async (req, res) => {
     const { policy, cancelAt, status, message } = await loadCancellablePolicy(policyNumber, cancellationEffectiveDate);
     if (!policy) return res.status(status).json({ message });
 
-    const quote = computeCancellation(policy, cancelAt);
+    // Derived on the server so the stored method always matches source + reason
+    const method = refundMethodFor(source, reason);
+    const quote = computeCancellation(policy, cancelAt, method);
 
     policy.status = "Cancelled";
     policy.cancellation = {
@@ -370,7 +460,7 @@ exports.cancelPolicy = async (req, res) => {
       source,
       reason,
       reasonDescription: reasonDescription || "",
-      refundMethod: refundMethod || "Pro rata",
+      refundMethod: method,
       effectiveDate: cancelAt,
       earnedPremium: quote.earnedPremium,
       earnedTaxes: quote.earnedTaxes,

@@ -20,7 +20,11 @@ import {
   Menu as MenuIcon,
   ChevronLeft as ChevronLeftIcon,
   DescriptionOutlined as FormsIcon,
+  FolderOutlined as DocumentsIcon,
+  RestorePage as RewriteIcon,
 } from "@mui/icons-material";
+import api from "../utils/api";
+import { rewriteTypeFor, REWRITE_FULL_TERM, REWRITE_REMAINDER } from "../utils/rewriteEligibility";
 
 const Sidebar = () => {
   const location = useLocation();
@@ -35,18 +39,64 @@ const Sidebar = () => {
   ];
 
   const pathParts = location.pathname.split("/").filter(Boolean);
-  const activePolicyNumber = ["forms", "change", "cancel", "renew"].includes(pathParts[1])
+  const isPolicySummary = location.pathname.startsWith("/policy-summary");
+  const activePolicyNumber = ["forms", "documents", "change", "cancel", "renew", "rewrite", "rewrite-remainder"].includes(pathParts[1])
     ? pathParts[2]
     : pathParts[1];
 
+  // A cancelled policy may offer Rewrite (Full Term) or Rewrite (Remainder of Term).
+  // Re-checked on every navigation so the option appears right after a cancellation is bound.
+  // A cancelled policy can't be cancelled again, so it hides Cancel Policy.
+  const [rewriteType, setRewriteType] = React.useState(null);
+  const [isCancelled, setIsCancelled] = React.useState(false);
+  React.useEffect(() => {
+    if (!isPolicySummary || !activePolicyNumber) {
+      setRewriteType(null);
+      setIsCancelled(false);
+      return undefined;
+    }
+    let cancelled = false;
+    api
+      .get(`/api/policies/getPolicyByNumber/${activePolicyNumber}`)
+      .then((res) => {
+        const policy = res.data?.policy || res.data || {};
+        if (!cancelled) {
+          setRewriteType(rewriteTypeFor(policy, res.data?.termType));
+          setIsCancelled(policy.status === "Cancelled");
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRewriteType(null);
+          setIsCancelled(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPolicySummary, activePolicyNumber, location.pathname]);
+
   const policySummaryMenu = [
-    { label: "Forms", path: `/policy-summary/forms/${activePolicyNumber || ""}`, icon: <FormsIcon /> },
     { label: "Change Policy", path: `/policy-summary/change/${activePolicyNumber || ""}`, icon: <ChangePolicyIcon /> },
-    { label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> },
+    ...(isCancelled
+      ? []
+      : [{ label: "Cancel Policy", path: `/policy-summary/cancel/${activePolicyNumber || ""}`, icon: <CancelIcon /> }]),
     { label: "Renew Policy", path: `/policy-summary/renew/${activePolicyNumber || ""}`, icon: <RenewalsIcon /> },
+    ...(rewriteType === REWRITE_FULL_TERM
+      ? [{ label: "Rewrite (Full Term)", path: `/policy-summary/rewrite/${activePolicyNumber}`, icon: <RewriteIcon /> }]
+      : []),
+    ...(rewriteType === REWRITE_REMAINDER
+      ? [{
+          label: "Rewrite (Remainder of Term)",
+          path: `/policy-summary/rewrite-remainder/${activePolicyNumber}`,
+          icon: <RewriteIcon />,
+        }]
+      : []),
+    { label: "Forms", path: `/policy-summary/forms/${activePolicyNumber || ""}`, icon: <FormsIcon /> },
+    { label: "Documents", path: `/policy-summary/documents/${activePolicyNumber || ""}`, icon: <DocumentsIcon /> },
   ];
 
-  const navItems = location.pathname.startsWith("/policy-summary")
+  const navItems = isPolicySummary
     ? policySummaryMenu
     : menuItems;
 

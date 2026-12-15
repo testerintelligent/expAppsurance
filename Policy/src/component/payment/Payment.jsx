@@ -108,6 +108,8 @@ export default function Payment() {
         accountDetails,
         policyNumber,
         isPolicyChange: Boolean(state?.isPolicyChange),
+        isRewrite: Boolean(state?.isRewrite),
+        rewriteType: state?.rewriteType || null,
         originalPolicyNumber: state?.originalPolicyNumber || null,
         originalSubmissionId: state?.originalSubmissionId || null,
         productType: state?.productName || "Auto",
@@ -157,8 +159,8 @@ export default function Payment() {
   return (
     <div>
       {/* Stepper */}
-      <Stepper activeStep={1} alternativeLabel sx={{ mb: 3, background: "transparent", border: "none", boxShadow: "none" }}>
-        {["Quote", "Payment", "Confirmation"].map((label) => (
+      <Stepper activeStep={2} alternativeLabel sx={{ mb: 3, background: "transparent", border: "none", boxShadow: "none" }}>
+        {["Quote", "Forms", "Payment", "Confirmation"].map((label) => (
           <Step key={label}><StepLabel>{label}</StepLabel></Step>
         ))}
       </Stepper>

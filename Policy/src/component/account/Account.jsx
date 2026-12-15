@@ -1,8 +1,42 @@
 import React, { useState, useEffect } from "react";
 import {
+  Alert,
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Grid,
+  MenuItem,
+  Snackbar,
+  TextField,
 } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
-import { searchAccountByContact, searchAccount } from "./accountAPI";
+import { searchAccountByContact, searchAccount, updateAccountDetails } from "./accountAPI";
+
+const EDIT_FIELDS = [
+  { name: "firstName", label: "First Name", required: true },
+  { name: "lastName", label: "Last Name" },
+  { name: "organization", label: "Company" },
+  { name: "email", label: "Email", type: "email", required: true },
+  { name: "phone", label: "Phone", required: true },
+  { name: "dateOfBirth", label: "Date of Birth", type: "date" },
+  { name: "address", label: "Address", full: true },
+  { name: "city", label: "City" },
+  { name: "state", label: "State" },
+  { name: "zipCode", label: "Zip Code" },
+  { name: "country", label: "Country" },
+  { name: "producerCode", label: "Producer Code" },
+];
+
+const toEditForm = (account) => {
+  const c = account?.customerId || {};
+  const form = Object.fromEntries(EDIT_FIELDS.map((f) => [f.name, c[f.name] || ""]));
+  form.dateOfBirth = c.dateOfBirth ? String(c.dateOfBirth).slice(0, 10) : "";
+  form.accountType = account?.accountType || "Individual";
+  form.status = account?.status || "Active";
+  return form;
+};
 
 // Contacts store country codes; show the readable name
 const COUNTRY_NAMES = { US: "United States", IN: "India" };
@@ -28,6 +62,60 @@ export default function Account() {
     zipCode:       "",
   };
   const [searchData, setSearchData] = useState(initialSearchState);
+
+  // ── Edit account details
+  const [editOpen,   setEditOpen]   = useState(false);
+  const [editForm,   setEditForm]   = useState({});
+  const [editErrors, setEditErrors] = useState({});
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError,  setEditError]  = useState("");
+  const [toast,      setToast]      = useState("");
+
+  const openEdit = () => {
+    setEditForm(toEditForm(accountData));
+    setEditErrors({});
+    setEditError("");
+    setEditOpen(true);
+  };
+
+  const validateEdit = (f) => {
+    const errs = {};
+    if (!f.firstName?.trim()) errs.firstName = "Required";
+    if (!f.email?.trim()) errs.email = "Required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errs.email = "Enter a valid email";
+    if (!/^\d{10}$/.test(f.phone?.trim() || "")) errs.phone = "Must be exactly 10 digits";
+    if (f.dateOfBirth && new Date(f.dateOfBirth) >= new Date()) errs.dateOfBirth = "Must be in the past";
+    return errs;
+  };
+
+  const handleEditSave = async () => {
+    const errs = validateEdit(editForm);
+    setEditErrors(errs);
+    if (Object.keys(errs).length) return;
+
+    // Account Type and Status are read-only here — only the contact details are sent
+    const { accountType, status, ...contact } = editForm; // eslint-disable-line no-unused-vars
+    setEditSaving(true);
+    setEditError("");
+    try {
+      const { account: updated, driversUpdated } = await updateAccountDetails(accountData._id, {
+        contact,
+      });
+      setAccountData(updated);
+      // keep the browser history in sync so a refresh / Back shows the new details
+      navigate(location.pathname, { replace: true, state: { ...(location.state || {}), account: updated } });
+      setEditOpen(false);
+      setToast(
+        driversUpdated
+          ? `Account updated. ${driversUpdated} linked driver record${driversUpdated > 1 ? "s" : ""} also updated.`
+          : "Account updated."
+      );
+    } catch (err) {
+      setEditError(err.response?.data?.error || err.response?.data?.message || "Failed to update account");
+    } finally {
+      setEditSaving(false);
+    }
+  };
 
   // ── Arrive from PolicySummary "Back to Account" or Contact "Select"
   useEffect(() => {
@@ -250,10 +338,16 @@ export default function Account() {
         <div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
             <div style={{ fontSize: 16, fontWeight: 700, color: "#2d3e52" }}>Account Information</div>
+            <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={openEdit}
+              style={{ background: "#1f5fa6", border: "1px solid #1f5fa6", borderRadius: 2, padding: "4px 14px", fontSize: 12, fontWeight: 600, color: "#fff", cursor: "pointer" }}>
+              &#9998; Edit
+            </button>
             <button onClick={handleClose}
               style={{ background: "#f4f6f8", border: "1px solid #c5ccd5", borderRadius: 2, padding: "4px 12px", fontSize: 12, color: "#4e5d6d", cursor: "pointer" }}>
               &#10005; Close
             </button>
+            </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "280px 1fr", gap: 14 }}>
@@ -368,6 +462,65 @@ export default function Account() {
           </div>
         </div>
       )}
+
+      {/* ── EDIT ACCOUNT DIALOG ───────────────────────────── */}
+      <Dialog open={editOpen} onClose={() => !editSaving && setEditOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ fontSize: 16, fontWeight: 700 }}>
+          Edit Account {accountData?.accountId ? `(${accountData.accountId})` : ""}
+        </DialogTitle>
+        <DialogContent dividers>
+          {editError && <Alert severity="error" sx={{ mb: 2 }}>{editError}</Alert>}
+          <Grid container spacing={1.5}>
+            <Grid item xs={12} sm={6}>
+              <TextField select size="small" fullWidth disabled label="Account Type" value={editForm.accountType || ""}
+                onChange={(e) => setEditForm((p) => ({ ...p, accountType: e.target.value }))}>
+                <MenuItem value="Individual">Individual</MenuItem>
+                <MenuItem value="Corporate">Corporate</MenuItem>
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField select size="small" fullWidth disabled label="Status" value={editForm.status || ""}
+                onChange={(e) => setEditForm((p) => ({ ...p, status: e.target.value }))}>
+                <MenuItem value="Active">Active</MenuItem>
+                <MenuItem value="Inactive">Inactive</MenuItem>
+                <MenuItem value="Closed">Closed</MenuItem>
+              </TextField>
+            </Grid>
+            {EDIT_FIELDS.map((f) => (
+              <Grid item xs={12} sm={f.full ? 12 : 6} key={f.name}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label={f.label}
+                  type={f.type || "text"}
+                  required={f.required}
+                  value={editForm[f.name] || ""}
+                  error={!!editErrors[f.name]}
+                  helperText={editErrors[f.name] || ""}
+                  InputLabelProps={f.type === "date" ? { shrink: true } : undefined}
+                  inputProps={f.name === "phone" ? { maxLength: 10, inputMode: "numeric" } : undefined}
+                  onChange={(e) => setEditForm((p) => ({ ...p, [f.name]: e.target.value }))}
+                />
+              </Grid>
+            ))}
+          </Grid>
+          <div style={{ fontSize: 11, color: "#5a6a7a", marginTop: 12 }}>
+            Changes apply everywhere this account is used: policies, quotes, submissions, billing,
+            and driver records copied from the account holder.
+          </div>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditOpen(false)} disabled={editSaving}>Cancel</Button>
+          <Button variant="contained" onClick={handleEditSave} disabled={editSaving}>
+            {editSaving ? "Saving..." : "Save"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar open={!!toast} autoHideDuration={4000} onClose={() => setToast("")}
+        anchorOrigin={{ vertical: "top", horizontal: "center" }}>
+        <Alert severity="success" onClose={() => setToast("")}>{toast}</Alert>
+      </Snackbar>
     </div>
   );
 }

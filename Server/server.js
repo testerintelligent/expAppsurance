@@ -23,6 +23,7 @@ const pricingRoutes = require("./Routes/pricingRoutes")
 const offeringRoutes = require("./Routes/OfferingRoute");
 const Offering = require("./Models/Offering");
 const qualificationRoutes = require("./Routes/QualificationRoute");
+const documentRoutes = require("./Routes/DocumentRoute");
 const Qualification = require("./Models/Qualification");
 
 // Load environment variables from .env
@@ -59,6 +60,7 @@ app.use("/api/ratebook", rateBookRoutes);
 app.use("/api/pricing", pricingRoutes);
 app.use("/api/offerings", offeringRoutes);
 app.use("/api/qualifications", qualificationRoutes);
+app.use("/api/documents", documentRoutes);
 
 // Root endpoint
 app.get("/", (req, res) => {

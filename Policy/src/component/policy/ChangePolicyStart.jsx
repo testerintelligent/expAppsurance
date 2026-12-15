@@ -133,6 +133,7 @@ export default function ChangePolicyStart() {
           isPolicyChange: true,
           isPrimaryDriver: "yes",
           originalPolicyNumber: policyNumber,
+          originalSubmissionId: policy.submissionId || "",
           policyChangeDescription: description,
           offering: "Basic Program",
           vehicleData: vehicle ? {
@@ -142,6 +143,10 @@ export default function ChangePolicyStart() {
             vin: vehicle.vin || "",
             licensePlate: vehicle.licensePlate || "",
             stateRegistered: vehicle.stateRegistered || "",
+            vehicleType: vehicle.vehicleType || "",
+            vehicleUse: vehicle.vehicleUse || "",
+            weightClass: vehicle.weightClass || "",
+            dotVehicleNo: vehicle.dotVehicleNo || "",
           } : undefined,
           coverages: Array.isArray(policy.coverages) ? policy.coverages : undefined,
           driverForm: driver ? {
