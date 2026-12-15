@@ -42,6 +42,7 @@ const RequireAuth = lazy(() => import("./component/auth/RequireAuth"));
 const Login = lazy(() => import("./component/auth/Login"));
 const Signup = lazy(() => import("./component/auth/Signup"));
 const DashboardLayout = lazy(() => import("./layout/DashboardLayout"));
+const BatchProcess = lazy(() => import("./component/batch/BatchProcess"));
 
 function App() {
   const [policies] = useState([]);
@@ -135,6 +136,7 @@ function App() {
                   <p style={{ fontSize: 13, color: "#6b7c93" }}>Transaction history coming soon.</p>
                 </div>
               } />
+              <Route path="/batches" element={<BatchProcess />} />
               <Route path="/admin" element={
                 <div style={{ padding: 24, fontFamily: "sans-serif", color: "#2d3e52" }}>
                   <h2 style={{ fontSize: 18, fontWeight: 700 }}>Administration</h2>

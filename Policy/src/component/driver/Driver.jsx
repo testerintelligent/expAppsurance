@@ -502,12 +502,7 @@ export default function Driver() {
                       <TextField size="small" select label="Country of License" fullWidth required value={formData.licenseCountry || ""}
                         onChange={(e) => setFormData({ ...formData, licenseCountry: e.target.value })}>
                         <MenuItem value="">Select</MenuItem>
-                        <MenuItem value="United States">United States</MenuItem>
-                        <MenuItem value="Canada">Canada</MenuItem>
                         <MenuItem value="India">India</MenuItem>
-                        <MenuItem value="United Kingdom">United Kingdom</MenuItem>
-                        <MenuItem value="Australia">Australia</MenuItem>
-                        <MenuItem value="Other">Other</MenuItem>
                       </TextField>
                     </Grid>
                     <Grid item xs={12}>
