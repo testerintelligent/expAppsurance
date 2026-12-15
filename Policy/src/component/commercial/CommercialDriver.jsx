@@ -374,9 +374,7 @@ export default function CommercialDriver() {
                     onChange={(e) => setFormData({ ...formData, licenseCountry: e.target.value })}
                   >
                     <MenuItem value="">Select</MenuItem>
-                    <MenuItem value="United States">United States</MenuItem>
                     <MenuItem value="India">India</MenuItem>
-                    <MenuItem value="Other">Other</MenuItem>
                   </TextField>
                 </Grid>
                 <Grid item xs={12}>
