@@ -20,24 +20,16 @@ import "./contact.css";
 // --- Simple static location mapping for dependent dropdowns ---
 const LOCATION_DATA = {
   countries: [
-    { code: 'US', name: 'United States' },
     { code: 'IN', name: 'India' },
   ],
   states: {
-    US: [ { code: 'CA', name: 'California' }, { code: 'NY', name: 'New York' } ],
     IN: [ { code: 'TN', name: 'Tamil Nadu' }, { code: 'KR', name: 'Karnataka' } ],
   },
   cities: {
-    CA: [ 'Los Angeles', 'San Francisco' ],
-    NY: [ 'New York', 'Buffalo' ],
     TN: [ 'Chennai', 'Coimbatore' ],
     KR: [ 'Bengaluru', 'Mysuru' ],
   },
   zips: {
-    'Los Angeles': [ '90001', '90002' ],
-    'San Francisco': [ '94102', '94103' ],
-    'New York': [ '10001', '10002' ],
-    'Buffalo': [ '14201' ],
     'Chennai': [ '600001', '600002' ],
     'Coimbatore': [ '641001', '641002' ],
     'Bengaluru': [ '560001', '560002' ],

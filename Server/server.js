@@ -25,6 +25,9 @@ const Offering = require("./Models/Offering");
 const qualificationRoutes = require("./Routes/QualificationRoute");
 const documentRoutes = require("./Routes/DocumentRoute");
 const Qualification = require("./Models/Qualification");
+const batchRoutes = require("./Routes/BatchRoute");
+const BatchProcess = require("./Models/BatchProcess");
+const { startScheduler } = require("./services/batchScheduler");
 
 // Load environment variables from .env
 dotenv.config();
@@ -61,6 +64,7 @@ app.use("/api/pricing", pricingRoutes);
 app.use("/api/offerings", offeringRoutes);
 app.use("/api/qualifications", qualificationRoutes);
 app.use("/api/documents", documentRoutes);
+app.use("/api/batches", batchRoutes);
 
 // Root endpoint
 app.get("/", (req, res) => {
@@ -84,6 +88,12 @@ mongoose
       await Qualification.seedDefaults();
     } catch (err) {
       console.error("❌ Failed to seed qualifications:", err);
+    }
+    try {
+      await BatchProcess.seedDefaults();
+      startScheduler();
+    } catch (err) {
+      console.error("❌ Failed to start batch processes:", err);
     }
   })
   .catch((err) => console.error("❌ MongoDB connection error:", err));
