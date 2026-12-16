@@ -202,7 +202,7 @@ export default function PolicyContacts() {
         </div>
         <span
           style={{
-            ...s.badge(policy.status === "In Force" ? "#e8f5e9" : "#f3f4f6", policy.status === "In Force" ? "#2b7a3e" : "#6b7280"),
+            ...s.badge(policy.status === "In-Force" ? "#e8f5e9" : "#f3f4f6", policy.status === "In-Force" ? "#2b7a3e" : "#6b7280"),
             marginLeft: "auto",
           }}
         >

@@ -90,6 +90,11 @@ mongoose
       console.error("❌ Failed to seed qualifications:", err);
     }
     try {
+      await require("./Models/PolicyDetails").migrateStatusNames();
+    } catch (err) {
+      console.error("❌ Failed to migrate policy status names:", err);
+    }
+    try {
       await BatchProcess.seedDefaults();
       startScheduler();
     } catch (err) {

@@ -163,7 +163,7 @@ export default function CancelPolicyStart() {
     );
   }
 
-  const alreadyCancelled = policy?.status === "Cancelled";
+  const alreadyCancelled = policy?.status === "Canceled";
 
   return (
     <Box sx={{ maxWidth: 1100, mx: 0 }}>
@@ -188,7 +188,7 @@ export default function CancelPolicyStart() {
 
       {alreadyCancelled && (
         <Alert severity="info" sx={{ mb: 2, maxWidth: 520 }}>
-          This policy is already cancelled.
+          This policy is already canceled.
         </Alert>
       )}
 

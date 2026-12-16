@@ -42,6 +42,13 @@ const formatCurrency = (v) => {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(v);
 };
 
+const STATUS_COLORS = {
+  "In-Force": "#2b7a3e",
+  Canceled: "#c62828",
+  Renewed: "#1f5fa6",
+  Draft: "#b97d00",
+};
+
 const formatDate = (d) => {
   if (!d) return '-';
   try {
@@ -70,6 +77,7 @@ const PolicySummary = () => {
   const [contact, setContact] = useState(null);
   const [account, setAccount] = useState(null);
   const [vehicles, setVehicles] = useState([]);
+  const [renewal, setRenewal] = useState(null);
   const [loading, setLoading] = useState(!location.state?.policy);
   const [error, setError] = useState(null);
 
@@ -85,6 +93,7 @@ const PolicySummary = () => {
         setContact(data.contact || data.policy?.contactId || null);
         setAccount(data.account || data.policy?.accountId || null);
         setVehicles(Array.isArray(data.vehicle) ? data.vehicle : []);
+        setRenewal(data.renewal || null);
         setError(null);
       } catch (err) {
         if (!cancelled) setError('Unable to fetch policy details');
@@ -137,7 +146,7 @@ const PolicySummary = () => {
           <span
             style={{
               ...styles.statusBadge,
-              background: policy.status === "In Force" ? "#2b7a3e" : policy.status === "Cancelled" ? "#c62828" : "#6b7280",
+              background: STATUS_COLORS[policy.status] || "#6b7280",
               color: '#fff',
             }}
           >
@@ -159,8 +168,42 @@ const PolicySummary = () => {
             <div style={styles.row}><div style={styles.label}>Payment Schedule</div><div style={styles.value}>{policy.paymentSchedule || '-'}</div></div>
           </div>
 
+          {/* Renewal terms */}
+          {(policy.renewedTo || policy.renewedFrom) && (
+            <div style={styles.section}>
+              <div style={styles.sectionTitle}>Renewal</div>
+              {policy.renewedFrom && (
+                <div style={styles.row}>
+                  <div style={styles.label}>Renewal of</div>
+                  <div style={styles.link} onClick={() => navigate(`/policy-summary/${policy.renewedFrom}`)}>{policy.renewedFrom}</div>
+                </div>
+              )}
+              {policy.status === "Draft" && (
+                <div style={styles.row}>
+                  <div style={styles.label}>Becomes In-Force on</div>
+                  <div style={styles.value}>{formatDate(policy.effectiveDate)}</div>
+                </div>
+              )}
+              {policy.renewedTo && (
+                <>
+                  <div style={styles.row}>
+                    <div style={styles.label}>Renewal Policy</div>
+                    <div style={styles.link} onClick={() => navigate(`/policy-summary/${policy.renewedTo}`)}>{policy.renewedTo}</div>
+                  </div>
+                  {renewal && (
+                    <>
+                      <div style={styles.row}><div style={styles.label}>Renewal Status</div><div style={styles.value}>{renewal.status}</div></div>
+                      <div style={styles.row}><div style={styles.label}>New Effective</div><div style={styles.value}>{formatDate(renewal.effectiveDate)}</div></div>
+                      <div style={styles.row}><div style={styles.label}>New Expiry</div><div style={styles.value}>{formatDate(renewal.expiryDate)}</div></div>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+
           {/* Cancellation details */}
-          {policy.status === "Cancelled" && policy.cancellation && (
+          {policy.status === "Canceled" && policy.cancellation && (
             <div style={styles.section}>
               <div style={styles.sectionTitle}>Cancellation</div>
               <div style={styles.row}><div style={styles.label}>Cancellation Effective</div><div style={styles.value}>{formatDate(policy.cancellation.effectiveDate)}</div></div>

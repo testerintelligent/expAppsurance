@@ -17,7 +17,7 @@ const dayKey = (d) => {
 
 // termType is the term type of the submission that created the policy ("12 months" / "6 months")
 export const rewriteTypeFor = (policy, termType) => {
-  if (!policy || policy.status !== "Cancelled" || policy.rewrittenTo) return null;
+  if (!policy || policy.status !== "Canceled" || policy.rewrittenTo) return null;
   const cancellation = policy.cancellation || {};
 
   if (cancellation.refundMethod === "Flat") return REWRITE_FULL_TERM;

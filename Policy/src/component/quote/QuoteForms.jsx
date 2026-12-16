@@ -22,7 +22,7 @@ export default function QuoteForms() {
     formNumber,
     description,
     type,
-    status: "In Force",
+    status: "In-Force",
     effectiveDate: state.effectiveDate,
   }));
 

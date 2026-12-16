@@ -253,7 +253,7 @@ export default function CancelPolicyConfirmation() {
       <Dialog open={confirmOpen} onClose={() => setConfirmOpen(false)}>
         <DialogTitle sx={{ fontSize: 15 }}>Cancel Policy #{policyNumber}?</DialogTitle>
         <DialogContent sx={{ fontSize: 13 }}>
-          The policy will be cancelled effective {formatDate(cancellation.cancellationEffectiveDate)} and its status set to Cancelled.
+          The policy will be canceled effective {formatDate(cancellation.cancellationEffectiveDate)} and its status set to Canceled.
           Refund due: {formatCurrency(quote.refundAmount)}.
         </DialogContent>
         <DialogActions>

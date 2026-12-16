@@ -312,7 +312,7 @@ export default function ReinstatePolicy() {
 
       {step === "done" && (
         <Alert severity="success" sx={{ mb: 2, maxWidth: 620 }}>
-          Policy #{policyNumber} has been reinstated and is In Force from {formatDate(quote?.reinstatementEffectiveDate)}.
+          Policy #{policyNumber} has been reinstated and is In-Force from {formatDate(quote?.reinstatementEffectiveDate)}.
         </Alert>
       )}
 

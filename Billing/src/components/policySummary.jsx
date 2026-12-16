@@ -185,8 +185,8 @@ const PolicySummary = () => {
           }}
         >
           <span style={{
-              background: policy.status === "In Force" ? "#e8f5e9" : "#f3f4f6",
-              color: policy.status === "In Force" ? "#2b7a3e" : "#6b7280",
+              background: policy.status === "In-Force" ? "#e8f5e9" : "#f3f4f6",
+              color: policy.status === "In-Force" ? "#2b7a3e" : "#6b7280",
               padding: "2px 8px",
               fontSize: 11,
               fontWeight: 600,

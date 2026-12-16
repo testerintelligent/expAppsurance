@@ -27,7 +27,13 @@ const policySchema = new mongoose.Schema({
   paymentSchedule: { type: String, required: true },
   paymentRef: { type: String, required: true },
   coverages: [{ type: String }],
-  status: { type: String, enum: ["In Force", "Pending", "Under Review", "Cancelled"], default: "In Force" },
+  // Draft = renewal term created but not yet effective; Renewed = term that has a renewal
+  status: { type: String, enum: ["In-Force", "Pending", "Under Review", "Canceled", "Draft", "Renewed"], default: "In-Force" },
+  // Renewal terms: POL123 -> POL123-1 -> POL123-2 ...
+  basePolicyNumber: { type: String, default: null, index: true },
+  termNumber: { type: Number, default: 0 },
+  renewedFrom: { type: String, default: null },
+  renewedTo: { type: String, default: null },
   cancellation: {
     submissionId: { type: String },
     source: { type: String },
@@ -70,5 +76,15 @@ policySchema.virtual("claims", {
 
 policySchema.set("toObject", { virtuals: true });
 policySchema.set("toJSON", { virtuals: true });
+
+// One-time rename of status values saved before "In-Force" / "Canceled" were adopted.
+// Safe to run on every start: it only touches documents still using the old values.
+policySchema.statics.migrateStatusNames = async function () {
+  const renames = { "In Force": "In-Force", InForce: "In-Force", Cancelled: "Canceled" };
+  for (const [from, to] of Object.entries(renames)) {
+    const res = await this.collection.updateMany({ status: from }, { $set: { status: to } });
+    if (res.modifiedCount) console.log(`🔁 Policy status "${from}" -> "${to}": ${res.modifiedCount} updated`);
+  }
+};
 
 module.exports = mongoose.model("PolicyDetails", policySchema);
