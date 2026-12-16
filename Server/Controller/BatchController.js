@@ -10,6 +10,7 @@ const toDto = (proc) => ({
   scheduleEnabled: proc.scheduleEnabled,
   running: proc.running,
   lastRunAt: proc.lastRunAt,
+  lastRunFinishedAt: proc.lastRunFinishedAt,
   lastRunStatus: proc.lastRunStatus,
   lastRunSummary: proc.lastRunSummary,
   nextScheduledRun: nextRunTime(proc),

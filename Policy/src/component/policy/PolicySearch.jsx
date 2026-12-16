@@ -143,8 +143,8 @@ const PolicySearch = () => {
                       <td style={{ padding: "7px 10px", borderRight: "1px solid #e3e8ee", borderBottom: "1px solid #e3e8ee" }}>
                         <span style={{
                           display: "inline-block", padding: "2px 8px", borderRadius: 2, fontSize: 11, fontWeight: 600,
-                          background: policy.status === "In Force" ? "#e8f5e9" : policy.status === "Under Review" ? "#fff3e0" : "#ffebee",
-                          color: policy.status === "In Force" ? "#2b7a3e" : policy.status === "Under Review" ? "#b97d00" : "#c62828"
+                          background: policy.status === "In-Force" ? "#e8f5e9" : policy.status === "Under Review" ? "#fff3e0" : "#ffebee",
+                          color: policy.status === "In-Force" ? "#2b7a3e" : policy.status === "Under Review" ? "#b97d00" : "#c62828"
                         }}>
                           {policy.status}
                         </span>

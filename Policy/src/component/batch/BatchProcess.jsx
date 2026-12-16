@@ -38,22 +38,45 @@ const btn = (enabled) => ({
 const th = { padding: "6px 8px", textAlign: "left", fontSize: 11, fontWeight: 600, color: "#1f5fa6", background: "#f3f6f9", borderBottom: "1px solid #d7dbe2", borderRight: "1px solid #e3e8ee", whiteSpace: "nowrap" };
 const td = { padding: "5px 8px", fontSize: 12, color: "#2d3e52", borderBottom: "1px solid #eef1f4", borderRight: "1px solid #eef1f4", whiteSpace: "nowrap" };
 
+const summaryText = (s = {}) =>
+  `${s.succeeded || 0} renewed, ${s.activated || 0} activated, ${s.failed || 0} failed`;
+
 const statusText = (p) => {
   if (!p.lastRunStatus) return "Not available";
-  if (p.lastRunStatus === "Running") return "Running...";
-  const s = p.lastRunSummary || {};
-  return `${p.lastRunStatus} (${s.succeeded || 0} renewed, ${s.failed || 0} failed)`;
+  if (p.running) return "In Progress...";
+  return `${p.lastRunStatus} (${summaryText(p.lastRunSummary)})`;
+};
+
+const statusColor = (p) => {
+  if (p.running) return "#b97d00";
+  if (p.lastRunStatus === "Completed") return "#2b7a3e";
+  if (["Failed", "Completed with errors", "Stopped"].includes(p.lastRunStatus)) return "#c62828";
+  return "#2d3e52";
 };
 
 export default function BatchProcess() {
   const [processes, setProcesses] = useState([]);
   const [selected, setSelected] = useState(null);
   const [message, setMessage] = useState(null); // { severity, text }
+  const [watching, setWatching] = useState([]); // codes started from this screen, awaiting completion
 
   const load = useCallback(async () => {
     try {
       const res = await api.get("/api/batches");
-      setProcesses(res.data || []);
+      const list = res.data || [];
+      setProcesses(list);
+
+      // Announce runs started here once they finish
+      setWatching((codes) => {
+        const done = list.filter((p) => codes.includes(p.code) && !p.running && p.lastRunFinishedAt);
+        done.forEach((p) =>
+          setMessage({
+            severity: p.lastRunStatus === "Completed" ? "success" : "warning",
+            text: `${p.name} ${p.lastRunStatus.toLowerCase()} at ${formatDateTime(p.lastRunFinishedAt)}: ${summaryText(p.lastRunSummary)}`,
+          })
+        );
+        return codes.filter((c) => !done.some((p) => p.code === c));
+      });
     } catch (err) {
       setMessage({ severity: "error", text: err.response?.data?.message || "Unable to load batch processes" });
     }
@@ -61,13 +84,13 @@ export default function BatchProcess() {
 
   useEffect(() => { load(); }, [load]);
 
-  // Refresh every 2 seconds while a batch is running
-  const anyRunning = processes.some((p) => p.running);
+  // Refresh every 1.5 seconds while a batch is running or a run we started hasn't reported back
+  const polling = watching.length > 0 || processes.some((p) => p.running);
   useEffect(() => {
-    if (!anyRunning) return undefined;
-    const id = setInterval(load, 2000);
+    if (!polling) return undefined;
+    const id = setInterval(load, 1500);
     return () => clearInterval(id);
-  }, [anyRunning, load]);
+  }, [polling, load]);
 
   const call = async (request, successText) => {
     try {
@@ -80,19 +103,23 @@ export default function BatchProcess() {
     }
   };
 
-  const runBatch = (p) => call(() => api.post(`/api/batches/${p.code}/run`), `${p.name} started`);
+  const runBatch = (p) =>
+    call(async () => {
+      await api.post(`/api/batches/${p.code}/run`);
+      setWatching((codes) => [...new Set([...codes, p.code])]);
+    }, `${p.name} started`);
   const stopBatch = (p) => call(() => api.post(`/api/batches/${p.code}/stop`), `Stop requested for ${p.name}`);
   const setSchedule = (p, enabled) => call(() => api.post(`/api/batches/${p.code}/schedule`, { enabled }));
 
   const downloadHistory = async (p) => {
     try {
       const res = await api.get(`/api/batches/${p.code}/history`);
-      const rows = [["Run Started", "Run Finished", "Trigger", "Status", "Processed", "Renewed", "Failed", "Policy Number", "Result", "Old Expiry", "New Expiry", "Message"]];
+      const rows = [["Run Started", "Run Completed", "Trigger", "Status", "Processed", "Renewed", "Activated", "Failed", "Policy Number", "Result", "Renewal Policy Number", "Old Expiry", "New Effective", "New Expiry", "Message"]];
       (res.data || []).forEach((run) => {
-        const base = [formatDateTime(run.startedAt), formatDateTime(run.finishedAt), run.trigger, run.status, run.processed, run.succeeded, run.failed];
-        if (!run.items?.length) rows.push([...base, "", "", "", "", run.error || ""]);
+        const base = [formatDateTime(run.startedAt), formatDateTime(run.finishedAt), run.trigger, run.status, run.processed, run.succeeded, run.activated || 0, run.failed];
+        if (!run.items?.length) rows.push([...base, "", "", "", "", "", "", run.error || ""]);
         run.items?.forEach((i) =>
-          rows.push([...base, i.policyNumber, i.result, formatDateTime(i.oldExpiryDate), formatDateTime(i.newExpiryDate), i.message || ""])
+          rows.push([...base, i.policyNumber, i.result, i.renewalPolicyNumber || "", formatDateTime(i.oldExpiryDate), formatDateTime(i.newEffectiveDate), formatDateTime(i.newExpiryDate), i.message || ""])
         );
       });
       downloadCsv(`${p.code}_history.csv`, rows);
@@ -102,9 +129,9 @@ export default function BatchProcess() {
   };
 
   const downloadAll = () => {
-    const rows = [["Batch Process", "Description", "Last Run", "Last Run Status", "Next Scheduled Run", "Schedule", "Cron"]];
+    const rows = [["Batch Process", "Description", "Last Run", "Last Run Completed", "Last Run Status", "Next Scheduled Run", "Schedule", "Cron"]];
     processes.forEach((p) =>
-      rows.push([p.name, p.description, formatDateTime(p.lastRunAt), statusText(p), formatDateTime(p.nextScheduledRun), p.scheduleEnabled ? "Enabled" : "Disabled", p.cron])
+      rows.push([p.name, p.description, formatDateTime(p.lastRunAt), formatDateTime(p.lastRunFinishedAt), statusText(p), formatDateTime(p.nextScheduledRun), p.scheduleEnabled ? "Enabled" : "Disabled", p.cron])
     );
     downloadCsv("batch_processes.csv", rows);
   };
@@ -131,6 +158,7 @@ export default function BatchProcess() {
                 <th style={th}>Description</th>
                 <th style={{ ...th, color: "#2d3e52" }}>Action</th>
                 <th style={th}>Last Run</th>
+                <th style={th}>Last Run Completed</th>
                 <th style={th}>Last Run Status</th>
                 <th style={th}>Next Scheduled Run</th>
                 <th style={{ ...th, color: "#2d3e52" }}>Schedule</th>
@@ -139,7 +167,7 @@ export default function BatchProcess() {
             </thead>
             <tbody>
               {processes.length === 0 && (
-                <tr><td style={{ ...td, textAlign: "center", color: "#7a8796", padding: 20 }} colSpan={8}>No batch processes</td></tr>
+                <tr><td style={{ ...td, textAlign: "center", color: "#7a8796", padding: 20 }} colSpan={9}>No batch processes</td></tr>
               )}
               {processes.map((p) => (
                 <tr
@@ -155,7 +183,8 @@ export default function BatchProcess() {
                     <button style={btn(true)} onClick={() => downloadHistory(p)}>Download History</button>
                   </td>
                   <td style={td}>{formatDateTime(p.lastRunAt)}</td>
-                  <td style={td}>{statusText(p)}</td>
+                  <td style={td}>{p.running ? "" : formatDateTime(p.lastRunFinishedAt)}</td>
+                  <td style={{ ...td, color: statusColor(p), fontWeight: 600 }}>{statusText(p)}</td>
                   <td style={td}>{formatDateTime(p.nextScheduledRun)}</td>
                   <td style={td}>
                     <button style={btn(p.scheduleEnabled)} disabled={!p.scheduleEnabled} onClick={() => setSchedule(p, false)}>Stop</button>

@@ -84,7 +84,7 @@ exports.createPolicy = async (req, res) => {
       existingPolicy.paymentSchedule = paymentSchedule;
       existingPolicy.coverages = coverages || [];
       existingPolicy.paymentRef = paymentRef;
-      existingPolicy.status = "In Force";
+      existingPolicy.status = "In-Force";
 
       // Update submission history
       const history = Array.isArray(existingPolicy.submissionIds)
@@ -165,7 +165,7 @@ exports.createPolicy = async (req, res) => {
       coverages: coverages || [],
       policyNumber,
       paymentRef,
-      status: "In Force",
+      status: "In-Force",
       rewrittenFrom: rewrittenPolicy ? rewrittenPolicy.policyNumber : null,
       termType: termType || undefined,
       writtenDate: writtenDate ? new Date(writtenDate) : undefined,
@@ -299,8 +299,14 @@ exports.getPolicyByNumber = async (req, res) => {
     policy.contactId ||
     (policy.accountId?.customerId ? await Contact.findById(policy.accountId.customerId) : null);
 
+  // The next term created by the renewal batch, if any
+  const renewal = policy.renewedTo
+    ? await Policy.findOne({ policyNumber: policy.renewedTo }, "policyNumber status effectiveDate expiryDate").lean()
+    : null;
+
   res.json({
     policy,
+    renewal,
     contact,
     termType: await termTypeOf(policy),
     account: policy.accountId,
@@ -319,7 +325,7 @@ const dayKey = (d) => {
   return v.getFullYear() * 10000 + (v.getMonth() + 1) * 100 + v.getDate();
 };
 function rewriteTypeFor(policy, termType) {
-  if (!policy || policy.status !== "Cancelled" || policy.rewrittenTo) return null;
+  if (!policy || policy.status !== "Canceled" || policy.rewrittenTo) return null;
   const cancellation = policy.cancellation || {};
   if (cancellation.refundMethod === "Flat") return REWRITE_FULL_TERM;
   const isProRata = /^pro\s*rat/i.test(cancellation.refundMethod || "");
@@ -394,7 +400,7 @@ const loadCancellablePolicy = async (policyNumber, cancellationEffectiveDate) =>
     .populate("accountId")
     .populate("contactId");
   if (!policy) return { status: 404, message: "Policy not found" };
-  if (policy.status === "Cancelled") return { status: 400, message: "Policy is already cancelled" };
+  if (policy.status === "Canceled") return { status: 400, message: "Policy is already canceled" };
   if (!cancellationEffectiveDate) return { status: 400, message: "Cancellation effective date is required" };
 
   const cancelAt = new Date(cancellationEffectiveDate);
@@ -467,7 +473,7 @@ exports.cancelPolicy = async (req, res) => {
     const cancelAt = method === "Flat" ? new Date(policy.effectiveDate) : loaded.cancelAt;
     const quote = computeCancellation(policy, cancelAt, method);
 
-    policy.status = "Cancelled";
+    policy.status = "Canceled";
     policy.cancellation = {
       submissionId: submissionId || null,
       source,
@@ -501,7 +507,7 @@ exports.cancelPolicy = async (req, res) => {
 
     const savedPolicy = await policy.save();
 
-    res.status(200).json({ message: "Policy cancelled", policy: savedPolicy, quote });
+    res.status(200).json({ message: "Policy canceled", policy: savedPolicy, quote });
   } catch (err) {
     console.error("Error cancelling policy:", err);
     res.status(500).json({ message: "Server error while cancelling policy", error: err.message });
@@ -529,7 +535,7 @@ const LAPSE_REVIEW_DAYS = 30;
 const loadReinstatablePolicy = async (policyNumber) => {
   const policy = await Policy.findOne({ policyNumber });
   if (!policy) return { status: 404, message: "Policy not found" };
-  if (policy.status !== "Cancelled") return { status: 400, message: "Only a cancelled policy can be reinstated" };
+  if (policy.status !== "Canceled") return { status: 400, message: "Only a canceled policy can be reinstated" };
   if (policy.rewrittenTo) {
     return { status: 400, message: `Policy was rewritten as ${policy.rewrittenTo} and can't be reinstated` };
   }
@@ -770,7 +776,7 @@ exports.reinstatePolicy = async (req, res) => {
     // cancellation is a nested path, so read a plain copy from the whole document
     const cancellation = policy.toObject().cancellation || null;
 
-    policy.status = "In Force";
+    policy.status = "In-Force";
     policy.cancellationHistory = [...(policy.cancellationHistory || []), cancellation].filter(Boolean);
     policy.cancellation = undefined;
     policy.reinstatement = {

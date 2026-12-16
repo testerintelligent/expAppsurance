@@ -131,9 +131,9 @@ const PolicyDashboard = () => {
     }, {});
     return {
       total: insuranceData.length,
-      inForce: byStatus["In Force"] || byStatus["InForce"] || 0,
+      inForce: byStatus["In-Force"] || byStatus["InForce"] || 0,
       underReview: byStatus["Under Review"] || byStatus["UnderReview"] || byStatus["Pending"] || 0,
-      cancelled: byStatus["Cancelled"] || byStatus["cancelled"] || 0,
+      cancelled: byStatus["Canceled"] || byStatus["cancelled"] || 0,
     };
   }, [insuranceData]);
 
@@ -180,9 +180,9 @@ const PolicyDashboard = () => {
         <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
           {[
             { label: "Total Policies", count: summary.total,       accent: "#1f5fa6" },
-            { label: "In Force",       count: summary.inForce,     accent: "#2b7a3e" },
+            { label: "In-Force",       count: summary.inForce,     accent: "#2b7a3e" },
             { label: "Under Review",   count: summary.underReview, accent: "#b97d00" },
-            { label: "Cancelled",      count: summary.cancelled,   accent: "#c62828" },
+            { label: "Canceled",      count: summary.cancelled,   accent: "#c62828" },
           ].map(({ label, count, accent }) => (
             <div key={label} style={{
               background: "#fff", border: "1px solid #d7dbe2",

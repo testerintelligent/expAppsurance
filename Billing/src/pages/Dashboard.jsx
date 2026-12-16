@@ -49,13 +49,13 @@ const BillingDashboard = () => {
       return acc;
     }, {});
 
-    totals["In Force"] = byStatus["In Force"] || byStatus["InForce"] || 0;
+    totals["In-Force"] = byStatus["In-Force"] || byStatus["InForce"] || 0;
     totals.underReview =
       byStatus["Under Review"] ||
       byStatus["UnderReview"] ||
       byStatus["underReview"] ||
       0;
-    totals.cancelled = byStatus["Cancelled"] || byStatus["cancelled"] || 0;
+    totals.cancelled = byStatus["Canceled"] || byStatus["cancelled"] || 0;
 
     return totals;
   }, [insuranceData]);
@@ -111,9 +111,9 @@ const BillingDashboard = () => {
       <div style={{ display: "flex", gap: 12, marginBottom: 16, flexWrap: "wrap" }}>
         {[
           { label: "Total Policies", count: summary?.totalPolicies || 0, accent: "#1f5fa6" },
-          { label: "In Force", count: summary?.["In Force"] || 0, accent: "#2b7a3e" },
+          { label: "In-Force", count: summary?.["In-Force"] || 0, accent: "#2b7a3e" },
           { label: "Under Review", count: summary?.underReview || 0, accent: "#b97d00" },
-          { label: "Cancelled", count: summary?.cancelled || 0, accent: "#c62828" },
+          { label: "Canceled", count: summary?.cancelled || 0, accent: "#c62828" },
         ].map(({ label, count, accent }) => (
           <div key={label} style={{ background: "#fff", border: "1px solid #d7dbe2", borderLeft: `4px solid ${accent}`, padding: "12px 20px", minWidth: 150 }}>
             <div style={{ fontSize: 22, fontWeight: 700, color: "#1f2d3d" }}>{count}</div>
@@ -153,8 +153,8 @@ const BillingDashboard = () => {
                   <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee", borderRight: "1px solid #e3e8ee" }}>{formatDate(insurance.endDate)}</td>
                   <td style={{ padding: "7px 10px", borderBottom: "1px solid #e3e8ee" }}>
                     <span style={{
-                      background: insurance.status === "In Force" ? "#e8f5e9" : insurance.status === "Cancelled" ? "#fce4e4" : "#fff8e1",
-                      color: insurance.status === "In Force" ? "#2b7a3e" : insurance.status === "Cancelled" ? "#c62828" : "#b97d00",
+                      background: insurance.status === "In-Force" ? "#e8f5e9" : insurance.status === "Canceled" ? "#fce4e4" : "#fff8e1",
+                      color: insurance.status === "In-Force" ? "#2b7a3e" : insurance.status === "Canceled" ? "#c62828" : "#b97d00",
                       padding: "2px 8px", fontSize: 11, fontWeight: 600
                     }}>{insurance.status}</span>
                   </td>

@@ -33,16 +33,16 @@ const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—";
 
 const statusStyle = (status) =>
-  status === "In Force"
+  status === "In-Force"
     ? { background: "#e3f5ea", color: "#1e7a43" }
-    : status === "Cancelled"
+    : status === "Canceled"
       ? { background: "#fdecec", color: "#b42318" }
       : { background: "#fff4e0", color: "#9a6100" };
 
 // Cards + forms table. Also used by the Forms step before Payment.
 export const FormsView = ({ forms, loading = false }) => {
   const stats = [
-    { label: "Forms in force", value: forms.filter((f) => f.status === "In Force").length },
+    { label: "Forms in force", value: forms.filter((f) => f.status === "In-Force").length },
     { label: "Endorsements", value: 0 },
     { label: "Replaced forms", value: 0 },
   ];
@@ -115,7 +115,7 @@ export const FormsView = ({ forms, loading = false }) => {
                       }}
                     >
                       <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />
-                      {f.status === "In Force" ? "In force" : f.status}
+                      {f.status}
                     </Box>
                   </TableCell>
                   <TableCell sx={{ ...cell, whiteSpace: "nowrap" }}>{formatDate(f.effectiveDate)}</TableCell>
@@ -152,7 +152,7 @@ const PolicyForms = () => {
   const forms = policy
     ? DEFAULT_FORMS.map((f) => ({
         ...f,
-        status: policy.status || "In Force",
+        status: policy.status || "In-Force",
         effectiveDate: policy.effectiveDate,
       }))
     : [];

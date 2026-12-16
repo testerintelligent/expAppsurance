@@ -66,8 +66,8 @@ const Sidebar = () => {
         const policy = res.data?.policy || res.data || {};
         if (!cancelled) {
           setRewriteType(rewriteTypeFor(policy, res.data?.termType));
-          setIsCancelled(policy.status === "Cancelled");
-          setCanReinstate(policy.status === "Cancelled" && !policy.rewrittenTo);
+          setIsCancelled(policy.status === "Canceled");
+          setCanReinstate(policy.status === "Canceled" && !policy.rewrittenTo);
         }
       })
       .catch(() => {

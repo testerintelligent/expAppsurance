@@ -250,10 +250,10 @@ const InsurancePage = () => {
                 <select name="status" value={insuranceData.status} onChange={handleChange}
                   style={{ width: "100%", border: "1px solid #c5ccd5", borderRadius: 2, padding: "5px 8px", fontSize: 12, color: "#2d3e52", background: "#fff" }}>
                   <option value="">-- Select Status --</option>
-                  <option value="In Force">In Force</option>
+                  <option value="In-Force">In-Force</option>
                   <option value="Lapsed">Lapsed</option>
                   <option value="Grace Period">Grace Period</option>
-                  <option value="Cancelled">Cancelled</option>
+                  <option value="Canceled">Canceled</option>
                   <option value="Under Review">Under Review</option>
                   <option value="Expired">Expired</option>
                   <option value="Suspended">Suspended</option>

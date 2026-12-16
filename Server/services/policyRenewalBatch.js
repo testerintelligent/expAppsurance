@@ -1,4 +1,5 @@
 const Policy = require("../Models/PolicyDetails");
+const Account = require("../Models/AccountDetails");
 const Submission = require("../Models/SubmissionDetails");
 const Invoice = require("../Models/InvoiceDetails");
 const BatchProcess = require("../Models/BatchProcess");
@@ -21,7 +22,14 @@ const addMonths = (date, months) => {
   return d;
 };
 
-// In Force policies whose term ends between today and 60 days from now
+// POL123 -> POL123-1, POL123-1 -> POL123-2 ...
+const renewalNumberFor = (policy) => {
+  const base = policy.basePolicyNumber || policy.policyNumber;
+  const termNumber = (policy.termNumber || 0) + 1;
+  return { base, termNumber, policyNumber: `${base}-${termNumber}` };
+};
+
+// In Force terms ending between today and 60 days from now that have no renewal yet
 const findRenewalCandidates = () => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -30,66 +38,99 @@ const findRenewalCandidates = () => {
   windowEnd.setHours(23, 59, 59, 999);
 
   return Policy.find({
-    status: "In Force",
+    status: "In-Force",
+    renewedTo: null,
     expiryDate: { $gte: today, $lte: windowEnd },
   }).sort({ expiryDate: 1 });
 };
 
-// Renews one policy for another term at the same premium, keeping its policy number.
+// Draft renewal terms whose effective date has arrived
+const findDraftsToActivate = () =>
+  Policy.find({ status: "Draft", renewedFrom: { $ne: null }, effectiveDate: { $lte: new Date() } });
+
+/**
+ * Creates the next term as a Draft policy (same coverages and premium) starting
+ * on the current term's expiry date, and marks the current term "Renewed".
+ */
 const renewPolicy = async (policy) => {
+  const { base, termNumber, policyNumber } = renewalNumberFor(policy);
   const months = termMonths(policy.effectiveDate, policy.expiryDate);
-  const oldExpiryDate = policy.expiryDate;
-  const newEffectiveDate = new Date(oldExpiryDate);
-  const newExpiryDate = addMonths(oldExpiryDate, months);
+  const effectiveDate = new Date(policy.expiryDate);
+  const expiryDate = addMonths(effectiveDate, months);
 
-  const submission = await Submission.create({
-    accountId: policy.accountId,
-    product: policy.productType,
-    termType: `${months} months`,
-    effectiveDate: newEffectiveDate,
-    expirationDate: newExpiryDate,
-    writtenDate: new Date(),
-    transactionType: "Renewal",
-    transactionStatus: "Completed",
-    submissionStatus: "Approved",
-    originalPolicyNumber: policy.policyNumber,
-    originalSubmissionId: policy.submissionId,
-    description: "Auto-renewed by Policy Renewal Start batch",
-  });
+  // A previous run may have created the renewal and then failed; just link it.
+  let renewal = await Policy.findOne({ policyNumber });
 
-  // Keep policy.submissionId as is: vehicles and drivers are looked up through it.
-  const history = Array.isArray(policy.submissionIds) ? policy.submissionIds.filter(Boolean) : [];
-  if (policy.submissionId && !history.some((h) => h.submissionId === policy.submissionId)) {
-    history.unshift({
-      submissionId: policy.submissionId,
-      transactionType: "New Business",
-      effectiveDate: policy.effectiveDate,
-      status: "Completed",
+  if (!renewal) {
+    const submission = await Submission.create({
+      accountId: policy.accountId,
+      product: policy.productType,
+      termType: `${months} months`,
+      effectiveDate,
+      expirationDate: expiryDate,
+      writtenDate: new Date(),
+      transactionType: "Renewal",
+      transactionStatus: "Completed",
+      submissionStatus: "Approved",
+      originalPolicyNumber: policy.policyNumber,
+      originalSubmissionId: policy.submissionId,
+      description: "Auto-renewed by Policy Renewal Start batch",
     });
-  }
-  history.push({
-    submissionId: submission.submissionId,
-    transactionType: "Renewal",
-    effectiveDate: newEffectiveDate,
-    status: "Completed",
-  });
 
-  policy.submissionIds = history;
-  policy.effectiveDate = newEffectiveDate;
-  policy.expiryDate = newExpiryDate;
+    renewal = await Policy.create({
+      policyId: `PID-${Date.now()}-${Math.floor(Math.random() * 100000)}`,
+      // Same submission as the expiring term, so its vehicles and drivers carry over
+      submissionId: policy.submissionId,
+      submissionIds: [{
+        submissionId: submission.submissionId,
+        transactionType: "Renewal",
+        effectiveDate,
+        status: "Completed",
+      }],
+      quoteId: policy.quoteId,
+      accountId: policy.accountId,
+      contactId: policy.contactId,
+      policyNumber,
+      basePolicyNumber: base,
+      termNumber,
+      renewedFrom: policy.policyNumber,
+      productType: policy.productType,
+      effectiveDate,
+      expiryDate,
+      termType: `${months} months`,
+      writtenDate: new Date(),
+      producerCode: policy.producerCode,
+      totalPremium: policy.totalPremium,
+      taxes: policy.taxes,
+      totalCost: policy.totalCost,
+      billingMethod: policy.billingMethod,
+      paymentSchedule: policy.paymentSchedule,
+      paymentRef: `PAY${Math.floor(100000 + Math.random() * 900000)}`,
+      coverages: policy.coverages,
+      driverId: policy.driverId,
+      vehicleId: policy.vehicleId,
+      status: "Draft",
+    });
+
+    await Invoice.create({
+      policyNumber,
+      productType: policy.productType,
+      effectiveDate,
+      expiryDate,
+      totalCost: policy.totalCost,
+      totalPremium: policy.totalPremium,
+      status: "Pending",
+    });
+
+    await Account.updateOne({ _id: policy.accountId }, { $addToSet: { policies: renewal._id } });
+  }
+
+  policy.basePolicyNumber = base;
+  policy.status = "Renewed";
+  policy.renewedTo = renewal.policyNumber;
   await policy.save();
 
-  await Invoice.create({
-    policyNumber: policy.policyNumber,
-    productType: policy.productType,
-    effectiveDate: newEffectiveDate,
-    expiryDate: newExpiryDate,
-    totalCost: policy.totalCost,
-    totalPremium: policy.totalPremium,
-    status: "Pending",
-  });
-
-  return { oldExpiryDate, newExpiryDate };
+  return renewal;
 };
 
 const finish = async (run, status, error = null) => {
@@ -103,9 +144,15 @@ const finish = async (run, status, error = null) => {
       running: false,
       stopRequested: false,
       lastRunStatus: status,
-      lastRunSummary: { processed: run.processed, succeeded: run.succeeded, failed: run.failed },
+      lastRunFinishedAt: run.finishedAt,
+      lastRunSummary: { processed: run.processed, succeeded: run.succeeded, activated: run.activated, failed: run.failed },
     }
   );
+};
+
+const stopRequested = async () => {
+  const state = await BatchProcess.findOne({ code: PROCESS_CODE }, "stopRequested").lean();
+  return Boolean(state?.stopRequested);
 };
 
 /**
@@ -116,31 +163,54 @@ const startPolicyRenewal = async (trigger = "Manual") => {
   // Atomically claim the process so two runs can't overlap
   const claimed = await BatchProcess.findOneAndUpdate(
     { code: PROCESS_CODE, running: { $ne: true } },
-    { running: true, stopRequested: false, lastRunAt: new Date(), lastRunStatus: "Running" },
+    { running: true, stopRequested: false, lastRunAt: new Date(), lastRunFinishedAt: null, lastRunStatus: "In Progress" },
     { new: true }
   );
   if (!claimed) return null;
 
-  const run = await BatchRun.create({ processCode: PROCESS_CODE, trigger });
+  const run = await BatchRun.create({ processCode: PROCESS_CODE, trigger, status: "In Progress" });
 
   (async () => {
     try {
-      const candidates = await findRenewalCandidates();
-      for (const policy of candidates) {
-        const state = await BatchProcess.findOne({ code: PROCESS_CODE }, "stopRequested").lean();
-        if (state?.stopRequested) return finish(run, "Stopped");
-
+      // 1. Draft renewals that have reached their effective date become In Force
+      for (const draft of await findDraftsToActivate()) {
+        if (await stopRequested()) return finish(run, "Stopped");
         run.processed += 1;
         try {
-          const { oldExpiryDate, newExpiryDate } = await renewPolicy(policy);
+          draft.status = "In-Force";
+          await draft.save();
+          run.activated += 1;
+          run.items.push({ policyNumber: draft.policyNumber, result: "Activated", newEffectiveDate: draft.effectiveDate, newExpiryDate: draft.expiryDate });
+        } catch (err) {
+          run.failed += 1;
+          run.items.push({ policyNumber: draft.policyNumber, result: "Failed", message: err.message });
+        }
+        await run.save();
+      }
+
+      // 2. Terms expiring within 60 days get a Draft renewal
+      for (const policy of await findRenewalCandidates()) {
+        if (await stopRequested()) return finish(run, "Stopped");
+        run.processed += 1;
+        const oldExpiryDate = policy.expiryDate;
+        try {
+          const renewal = await renewPolicy(policy);
           run.succeeded += 1;
-          run.items.push({ policyNumber: policy.policyNumber, result: "Renewed", oldExpiryDate, newExpiryDate });
+          run.items.push({
+            policyNumber: policy.policyNumber,
+            renewalPolicyNumber: renewal.policyNumber,
+            result: "Renewed",
+            oldExpiryDate,
+            newEffectiveDate: renewal.effectiveDate,
+            newExpiryDate: renewal.expiryDate,
+          });
         } catch (err) {
           run.failed += 1;
           run.items.push({ policyNumber: policy.policyNumber, result: "Failed", message: err.message });
         }
         await run.save();
       }
+
       await finish(run, run.failed ? "Completed with errors" : "Completed");
     } catch (err) {
       console.error("❌ Policy renewal batch failed:", err);
@@ -151,4 +221,4 @@ const startPolicyRenewal = async (trigger = "Manual") => {
   return run;
 };
 
-module.exports = { PROCESS_CODE, RENEWAL_WINDOW_DAYS, startPolicyRenewal, findRenewalCandidates };
+module.exports = { PROCESS_CODE, RENEWAL_WINDOW_DAYS, startPolicyRenewal, findRenewalCandidates, renewalNumberFor };
